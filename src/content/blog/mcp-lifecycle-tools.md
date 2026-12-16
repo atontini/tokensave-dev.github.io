@@ -3,12 +3,11 @@ title: "Initialize, sync and report savings through MCP, without the CLI"
 description: "Three new tokensave-mcp tools let agents and MCP hosts create, update and report on a TokenSave index with no tokensave binary installed."
 date: 2026-12-16
 tags: [mcp, integrations, agents]
-draft: true
 ---
 
 TokenSave's MCP server can now create, update and report on an index itself. Three new tools, `tokensave_init`, `tokensave_sync` and `tokensave_gain`, cover what used to require the `tokensave` CLI: `init`, `sync` and `gain`.
 
-This work is proposed in [tokensave-mcp PR #61](https://github.com/tokensave-dev/tokensave-mcp/pull/61) and is not yet in a published release.
+The tools ship in [tokensave-mcp 0.2.7](https://crates.io/crates/tokensave-mcp/0.2.7), released on 16 December 2026 ([tag `v0.2.7`](https://github.com/tokensave-dev/tokensave-mcp/tree/v0.2.7), [pull request #61](https://github.com/tokensave-dev/tokensave-mcp/pull/61)).
 
 ## What changed
 
@@ -30,4 +29,4 @@ The lifecycle tools write only where the session is already allowed to work: the
 
 ## Try it
 
-Once the release ships, call `tokensave_more` with area `lifecycle` to list the tools, then `tokensave_init` with the absolute path of a repository. Read the [implementation and design notes](https://github.com/tokensave-dev/tokensave-mcp/pull/61) and the [original proposal](https://github.com/tokensave-dev/tokensave-mcp/issues/40).
+With tokensave-mcp 0.2.7 or later, call `tokensave_more` with area `lifecycle` to list the tools, then `tokensave_init` with the absolute path of a repository. Read the [implementation and design notes](https://github.com/tokensave-dev/tokensave-mcp/pull/61) and the [original proposal](https://github.com/tokensave-dev/tokensave-mcp/issues/40).
