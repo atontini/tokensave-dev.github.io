@@ -53,6 +53,14 @@ tokensave install
 cd /path/to/your/project
 tokensave init</code></pre>
     <p><a href="https://docs.tokensave.dev/getting-started/installation/">See platform-specific installation, first use and configuration →</a></p>
+    <details>
+      <summary>Install the bleeding-edge development build</summary>
+      <p>For contributors and early testers: build from the latest <code>main</code> branches of the <a href="https://github.com/tokensave-dev/tokensave-cli">CLI</a>, <a href="https://github.com/tokensave-dev/tokensave-core">Core</a> and <a href="https://github.com/tokensave-dev/tokensave-mcp">MCP</a> repositories in one command. Core and MCP are libraries built into the TokenSave executable, not separate installations.</p>
+      <p>With the Rust toolchain, Git and the required native build tools installed, run this command in Bash or PowerShell:</p>
+      <pre tabindex="0" role="region" aria-label="Bleeding-edge installation command"><code>cargo install --git https://github.com/tokensave-dev/tokensave-cli.git --branch main --force --config "patch.crates-io.tokensave-core.git='https://github.com/tokensave-dev/tokensave-core.git'" --config "patch.crates-io.tokensave-mcp.git='https://github.com/tokensave-dev/tokensave-mcp.git'"</code></pre>
+      <p>Keep the outer double quotes and inner single quotes, especially in PowerShell. Do not add <code>--locked</code>: Cargo needs to resolve the Git overrides. Check that the Cargo build output uses the Git repositories for Core and MCP; if Cargo warns that a patch was not used, the build may still use published dependencies. The three branches must have compatible crate versions and APIs.</p>
+      <p>This is an unreleased, potentially unstable build that may still report the last release candidate's version. Before replacing an existing installation on Windows, close agents and MCP processes using TokenSave. Restart the agents after installation and run <code>tokensave doctor</code> to check their integration. Repeat the command to update to newer development commits, or use <code>cargo install tokensave --locked --force</code> to return to the published stable release.</p>
+    </details>
   </section>
   <section>
     <h2>Works with the coding agents you already use</h2>

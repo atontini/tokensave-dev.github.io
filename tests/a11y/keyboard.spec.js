@@ -28,6 +28,13 @@ for (const route of pages) {
       const selector = "a[href], button, input, select, textarea, summary, video[controls], audio[controls], [tabindex]:not([tabindex='-1'])";
       const els = [...document.querySelectorAll(selector)].filter((el) => {
         if (el.closest("[hidden], [inert]") || el.disabled) return false;
+        // Chromium can report non-empty client rects for descendants of a closed
+        // details element even though they are not in its sequential focus order.
+        // Its first direct summary is the only reachable part while closed.
+        for (let details = el.closest("details:not([open])"); details; details = details.parentElement?.closest("details:not([open])")) {
+          const summary = details.querySelector(":scope > summary");
+          if (!summary?.contains(el)) return false;
+        }
         const style = getComputedStyle(el);
         return style.visibility !== "hidden" && style.display !== "none" && el.getClientRects().length > 0 || el.classList.contains("skip");
       });
@@ -64,6 +71,46 @@ for (const route of pages) {
     expect(seen.size).toBe(expected);
   });
 }
+
+test("bleeding-edge installation disclosure supports keyboard navigation", async ({ page }) => {
+  await page.goto("/");
+  const details = page.locator("details").filter({ hasText: "Install the bleeding-edge development build" });
+  const summary = details.locator("summary");
+  await expect(details).not.toHaveAttribute("open", "");
+
+  // The generic tab-order test checks reachability of the closed summary.
+  // Exercise the initially hidden content separately by opening it with Enter.
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  await expect(details).toHaveAttribute("open", "");
+  await expect(summary).toBeFocused();
+  const stops = [
+    details.getByRole("link", { name: "CLI", exact: true }),
+    details.getByRole("link", { name: "Core", exact: true }),
+    details.getByRole("link", { name: "MCP", exact: true }),
+    details.getByRole("region", { name: "Bleeding-edge installation command" }),
+  ];
+  for (const stop of stops) {
+    await page.keyboard.press("Tab");
+    await expect(stop).toBeFocused();
+    expect(await stop.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2) ||
+        (style.boxShadow && style.boxShadow !== "none");
+    })).toBeTruthy();
+  }
+  await expect(stops[3]).toHaveAttribute("tabindex", "0");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+  // The code region is not a trap: Shift+Tab reaches the summary again.
+  for (const stop of [...stops.slice(0, -1)].reverse().concat(summary)) {
+    await page.keyboard.press("Shift+Tab");
+    await expect(stop).toBeFocused();
+  }
+  await page.keyboard.press("Space");
+  await expect(details).not.toHaveAttribute("open", "");
+  await expect(summary).toBeFocused();
+});
 
 test("main navigation marks the current page and section", async ({ page }) => {
   await page.goto("/benchmarks/");
