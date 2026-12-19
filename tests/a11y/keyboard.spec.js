@@ -84,11 +84,15 @@ test("bleeding-edge installation disclosure supports keyboard navigation", async
   await page.keyboard.press("Enter");
   await expect(details).toHaveAttribute("open", "");
   await expect(summary).toBeFocused();
+  const commands = [
+    details.getByRole("region", { name: "Development CLI installation command" }),
+    details.getByRole("region", { name: "Optional TUI executable installation command" }),
+  ];
   const stops = [
     details.getByRole("link", { name: "CLI", exact: true }),
     details.getByRole("link", { name: "Core", exact: true }),
     details.getByRole("link", { name: "MCP", exact: true }),
-    details.getByRole("region", { name: "Bleeding-edge installation command" }),
+    ...commands,
   ];
   for (const stop of stops) {
     await page.keyboard.press("Tab");
@@ -99,10 +103,12 @@ test("bleeding-edge installation disclosure supports keyboard navigation", async
         (style.boxShadow && style.boxShadow !== "none");
     })).toBeTruthy();
   }
-  await expect(stops[3]).toHaveAttribute("tabindex", "0");
+  for (const command of commands) {
+    await expect(command).toHaveAttribute("tabindex", "0");
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
-  // The code region is not a trap: Shift+Tab reaches the summary again.
+  // Shift+Tab moves through both code regions and back to the summary.
   for (const stop of [...stops.slice(0, -1)].reverse().concat(summary)) {
     await page.keyboard.press("Shift+Tab");
     await expect(stop).toBeFocused();
