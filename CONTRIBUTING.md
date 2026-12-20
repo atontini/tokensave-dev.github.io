@@ -10,3 +10,7 @@
 ## Release and rollback
 
 Merge only after independent CI passes and a preview has been reviewed on desktop/mobile. A domain cutover requires separate maintainer verification of host ownership, HTTPS, legacy paths and rollback. Record the current production commit/hosting state first. Roll back by restoring the prior static deployment and routing; do not remove the live cloud deployment until the replacement is verified.
+
+## Rust coding style
+
+For Rust changes, follow the [Rust style guide in AGENTS.md](AGENTS.md#rust-style-guide). It covers which sources are in scope, which rules take precedence, and what authors and reviewers check.
