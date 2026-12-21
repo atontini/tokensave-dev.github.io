@@ -83,3 +83,14 @@ test("changelog entries cover CLI, plugins and benchmarks with valid structure",
     assert.doesNotMatch(body, /^#{1,2} /m, `${name}: use ### headings; the product name is the h2`);
   }
 });
+
+test("general GitHub links lead to the organization while stars and CLI installs point to the CLI", () => {
+  const page = readFileSync("src/pages/index.astro", "utf8");
+  const layout = readFileSync("src/layouts/SiteLayout.astro", "utf8");
+  const community = readFileSync("src/pages/community/index.astro", "utf8");
+  assert.ok(page.includes('href="https://github.com/tokensave-dev">View on GitHub</a>'));
+  assert.ok(layout.includes('href="https://github.com/tokensave-dev">GitHub</a>'));
+  assert.ok(page.includes('href="https://github.com/tokensave-dev/tokensave-cli">leave a star on the CLI repository</a>'));
+  assert.ok(community.includes('href={`${gh}/tokensave-cli`}>Star TokenSave on GitHub</a>'));
+  assert.ok(page.includes("cargo install --git https://github.com/tokensave-dev/tokensave-cli.git"));
+});
