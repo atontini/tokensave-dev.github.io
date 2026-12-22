@@ -4,6 +4,8 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
 const commit = "3260941f29909ea1508a8bfaaad618de072ee347";
 const source = `https://github.com/tokensave-dev/tokensave-cli/tree/${commit}`;
 const monitorCommit = "c5665b1dc511843908cb570109644f509edf2539";
+const discoverCommit = "5abc20bcee65f779d67b34a056d180c2f5f997e0";
+const discoverSource = `https://github.com/atontini/tokensave-cli/commit/${discoverCommit}`;
 const guides = `https://github.com/tokensave-dev/tokensave-cli/blob/${commit}/docs/guide`;
 const cliGuide = `${guides}/CLI-REFERENCE.md`;
 const views = [
@@ -45,10 +47,21 @@ const views = [
     alt: "Doctor shows diagnostic groups beside the selected group’s findings and a summary of issues and warnings.",
     docs: `${cliGuide}#L123`,
   },
+  {
+    id: "discover",
+    title: "Discover",
+    command: "tokensave tui discover",
+    description: "Review recorded Claude Code navigation turns for opportunities to use TokenSave graph queries.",
+    keys: "Press Tab to switch categories and Bash exclusions, Enter to inspect a row, and T to change the reporting window.",
+    alt: "The Discover view shows that nine of ten replaceable demo turns had measured tool-result sizes. Grep is selected, with suggested TokenSave queries and estimated recoverable input tokens in the detail panel.",
+    captureCommit: discoverCommit,
+    captureSource: discoverSource,
+    docs: `https://github.com/atontini/tokensave-cli/blob/${discoverCommit}/docs/guide/CLI-REFERENCE.md#L227`,
+  },
 ];
 ---
 
-<SiteLayout title="Screenshots | TokenSave" description="See the Overview, Monitor, Status, and Doctor views in the TokenSave Ratatui terminal app.">
+<SiteLayout title="Screenshots | TokenSave" description="See the Overview, Monitor, Status, Doctor, and Discover views in the TokenSave Ratatui terminal app.">
   <header class="intro">
     <h1>Screenshots</h1>
     <p>Explore the Ratatui terminal app for TokenSave. These development previews use demo data and were built as <code>8.0.0-rc.7</code>. Select an image to open it at full size.</p>
