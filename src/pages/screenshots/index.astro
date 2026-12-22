@@ -1,0 +1,84 @@
+---
+import SiteLayout from "../../layouts/SiteLayout.astro";
+
+const commit = "3260941f29909ea1508a8bfaaad618de072ee347";
+const source = `https://github.com/tokensave-dev/tokensave-cli/tree/${commit}`;
+const guides = `https://github.com/tokensave-dev/tokensave-cli/blob/${commit}/docs/guide`;
+const cliGuide = `${guides}/CLI-REFERENCE.md`;
+const views = [
+  {
+    id: "overview",
+    title: "Overview",
+    command: "tokensave tui",
+    description: "Open the terminal app and jump to a view from the shared navigation.",
+    keys: "Press Ctrl+P to choose a view, [ or ] to switch views in a section, and ? for help.",
+    alt: "The Overview screen has the command picker open, listing Dashboard, Status, Monitor, and Doctor.",
+    docs: `${cliGuide}#L101`,
+  },
+  {
+    id: "monitor",
+    title: "Monitor",
+    command: "tokensave tui monitor",
+    description: "See estimated token savings by project and tool as activity arrives.",
+    keys: "Press Tab to switch tables, / to filter rows, and Enter to inspect a project’s tools.",
+    alt: "Monitor shows estimated token savings for three demo projects, a tool totals table, and a cost panel with no provider data.",
+    docs: `${guides}/TOKEN-TRACKING.md#live-monitor`,
+  },
+  {
+    id: "status",
+    title: "Status",
+    command: "tokensave tui status",
+    description: "Check index freshness, branches, and the breakdown of languages and symbol kinds.",
+    keys: "Press Tab to switch between distributions, use the arrows to scroll, and press R to reload.",
+    alt: "Status shows the demo repository’s checkout and index branches, sync time, graph totals, and tables for languages and node kinds.",
+    docs: `${cliGuide}#L107`,
+  },
+  {
+    id: "doctor",
+    title: "Doctor",
+    command: "tokensave tui doctor",
+    description: "Browse read-only checks for your installation, project, and agent integrations.",
+    keys: "Use the arrows to select a group, Enter to open its findings, Esc to go back, and R to rerun checks.",
+    alt: "Doctor shows diagnostic groups beside the selected group’s findings and a summary of issues and warnings.",
+    docs: `${cliGuide}#L123`,
+  },
+];
+---
+
+<SiteLayout title="Screenshots | TokenSave" description="See the Overview, Monitor, Status, and Doctor views in the TokenSave Ratatui terminal app.">
+  <header class="intro">
+    <h1>Screenshots</h1>
+    <p>Explore the Ratatui terminal app for TokenSave. These development previews were captured from <a href={source}>CLI main at <code>{commit.slice(0, 7)}</code></a>, built as <code>8.0.0-rc.7</code>, using demo data. Select an image to open it at full size.</p>
+  </header>
+
+  <nav class="jump-links" aria-label="Screenshot views">
+    {views.map(({ id, title }) => <a href={`#${id}`}>{title}</a>)}
+  </nav>
+
+  {views.map(({ id, title, command, description, keys, alt, docs }) => (
+    <section class="view" aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      <p>{description}</p>
+      <p><code>{command}</code></p>
+      <a class="capture" href={`/screenshots/${id}.png`} aria-label={`Open full-size ${title} screenshot`}>
+        <img src={`/screenshots/${id}.png`} alt={alt} width="1332" height="516" loading={id === "overview" ? "eager" : "lazy"} decoding="async" />
+      </a>
+      <p>{keys}</p>
+      <a href={docs}>{title} command reference</a>
+    </section>
+  ))}
+</SiteLayout>
+
+<style>
+  .intro { padding: clamp(1rem, 5vw, 3rem) 0 1rem; }
+  .intro h1 { font-size: clamp(2.15rem, 6vw, 3.75rem); margin: 0 0 .75rem; }
+  .intro p { color: var(--muted); max-width: 68ch; }
+  .jump-links { padding: .8rem 0 1.15rem; }
+  .jump-links a { text-decoration: underline; }
+  .view { border-top: 1px solid var(--border); padding-top: 1.5rem; margin-bottom: 2.5rem; }
+  .view h2 { margin: 0 0 .6rem; }
+  .view p { margin: .55rem 0; }
+  .view code { overflow-wrap: anywhere; }
+  .capture { display: block; margin: 1rem 0; border: 1px solid var(--muted); border-radius: .55rem; }
+  .capture img { display: block; width: 100%; height: auto; border-radius: inherit; }
+</style>
