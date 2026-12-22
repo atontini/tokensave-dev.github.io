@@ -3,6 +3,7 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
 
 const commit = "3260941f29909ea1508a8bfaaad618de072ee347";
 const source = `https://github.com/tokensave-dev/tokensave-cli/tree/${commit}`;
+const monitorCommit = "c5665b1dc511843908cb570109644f509edf2539";
 const guides = `https://github.com/tokensave-dev/tokensave-cli/blob/${commit}/docs/guide`;
 const cliGuide = `${guides}/CLI-REFERENCE.md`;
 const views = [
@@ -21,7 +22,9 @@ const views = [
     command: "tokensave tui monitor",
     description: "See estimated token savings by project and tool as activity arrives.",
     keys: "Press Tab to switch tables, / to filter rows, and Enter to inspect a project’s tools.",
-    alt: "Monitor shows estimated token savings for three demo projects, a tool totals table, and a cost panel with no provider data.",
+    alt: "Monitor shows estimated token savings for three demo projects, with the Projects table focused. The cost cards show unavailable estimates and the coverage panel lists providers with no activity.",
+    captureCommit: monitorCommit,
+    captureSource: `https://github.com/atontini/tokensave-cli/commit/${monitorCommit}`,
     docs: `${guides}/TOKEN-TRACKING.md#live-monitor`,
   },
   {
@@ -48,14 +51,14 @@ const views = [
 <SiteLayout title="Screenshots | TokenSave" description="See the Overview, Monitor, Status, and Doctor views in the TokenSave Ratatui terminal app.">
   <header class="intro">
     <h1>Screenshots</h1>
-    <p>Explore the Ratatui terminal app for TokenSave. These development previews were captured from <a href={source}>CLI main at <code>{commit.slice(0, 7)}</code></a>, built as <code>8.0.0-rc.7</code>, using demo data. Select an image to open it at full size.</p>
+    <p>Explore the Ratatui terminal app for TokenSave. These development previews use demo data and were built as <code>8.0.0-rc.7</code>. Select an image to open it at full size.</p>
   </header>
 
   <nav class="jump-links" aria-label="Screenshot views">
     {views.map(({ id, title }) => <a href={`#${id}`}>{title}</a>)}
   </nav>
 
-  {views.map(({ id, title, command, description, keys, alt, docs }) => (
+  {views.map(({ id, title, command, description, keys, alt, docs, captureCommit = commit, captureSource = source }) => (
     <section class="view" aria-labelledby={id}>
       <h2 id={id}>{title}</h2>
       <p>{description}</p>
@@ -64,6 +67,7 @@ const views = [
         <img src={`/screenshots/${id}.png`} alt={alt} width="1332" height="516" loading={id === "overview" ? "eager" : "lazy"} decoding="async" />
       </a>
       <p>{keys}</p>
+      <p>Captured from <a href={captureSource}>CLI revision <code>{captureCommit.slice(0, 7)}</code></a>.</p>
       <a href={docs}>{title} command reference</a>
     </section>
   ))}
