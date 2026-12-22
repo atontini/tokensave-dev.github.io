@@ -6,6 +6,9 @@ const source = `https://github.com/tokensave-dev/tokensave-cli/tree/${commit}`;
 const monitorCommit = "c5665b1dc511843908cb570109644f509edf2539";
 const discoverCommit = "5abc20bcee65f779d67b34a056d180c2f5f997e0";
 const discoverSource = `https://github.com/atontini/tokensave-cli/commit/${discoverCommit}`;
+const roadmapCommit = "db4a280cbf16ce2f7aeb5a922ab111401322a775";
+const roadmapSource = `https://github.com/atontini/tokensave-cli/commit/${roadmapCommit}`;
+const roadmapGuide = `https://github.com/atontini/tokensave-cli/blob/${roadmapCommit}/docs/guide/CLI-REFERENCE.md`;
 const guides = `https://github.com/tokensave-dev/tokensave-cli/blob/${commit}/docs/guide`;
 const cliGuide = `${guides}/CLI-REFERENCE.md`;
 const views = [
@@ -58,10 +61,65 @@ const views = [
     captureSource: discoverSource,
     docs: `https://github.com/atontini/tokensave-cli/blob/${discoverCommit}/docs/guide/CLI-REFERENCE.md#L227`,
   },
+  {
+    id: "vulnerabilities",
+    title: "Vulnerabilities",
+    command: "tokensave tui vuln-reachability",
+    description: "See which cached advisories affect dependencies that your indexed code calls. The view stays offline until you confirm an online check.",
+    keys: "Press F to filter by verdict, / to search, Enter to inspect the evidence, and O to check OSV online.",
+    alt: "The Vulnerabilities view lists four fictional advisories: one reachable, one imported but not called, one not reachable, and one unknown. The detail panel shows the call path for the reachable advisory.",
+    captureCommit: roadmapCommit,
+    captureSource: roadmapSource,
+    docs: `${roadmapGuide}#L314`,
+  },
+  {
+    id: "explore",
+    title: "Explore",
+    command: "tokensave tui explore open_read_only",
+    description: "Search indexed symbols, preview their source, and follow callers, callees, and impact.",
+    keys: "Press / to search, Tab to switch between results, callers, callees, impact, and dead code, and Enter to follow a symbol.",
+    alt: "Explore shows search results for open_read_only in the TokenSave repository beside a detail panel with the selected function’s location, metrics, and source preview.",
+    captureCommit: roadmapCommit,
+    captureSource: roadmapSource,
+    docs: `${roadmapGuide}#L251`,
+  },
+  {
+    id: "quality-diff",
+    title: "Quality Diff",
+    command: "tokensave tui quality-diff --base main --target feature/routing",
+    description: "Compare code-quality findings between two indexed branches.",
+    keys: "Press F to change the status filter, / to search, L to read the limitations, and B to choose other branches.",
+    alt: "Quality Diff compares two demo branches and reports four regressions, one resolved finding, and one improvement. The detail panel shows complexity rising from 12 to 21 in the selected function.",
+    captureCommit: roadmapCommit,
+    captureSource: roadmapSource,
+    docs: `${roadmapGuide}#L270`,
+  },
+  {
+    id: "bench",
+    title: "Bench",
+    command: "tokensave tui bench",
+    description: "Run the retrieval benchmark on your index and compare runs in the same session. It estimates context size and does not measure correctness.",
+    keys: "Press Enter or S to start, Esc to cancel, and S again to repeat the run and see the change.",
+    alt: "Bench shows ten completed queries on the TokenSave repository with estimated savings for each. The detail panel lists baseline and context token estimates and the elapsed time for the selected query.",
+    captureCommit: roadmapCommit,
+    captureSource: roadmapSource,
+    docs: `${roadmapGuide}#L286`,
+  },
+  {
+    id: "install",
+    title: "Install",
+    command: "tokensave tui install",
+    description: "Review and change agent integrations, with the affected files listed before anything is written.",
+    keys: "Press Space to mark changes, Enter to review them, Y to apply the reviewed changes, and G to switch between global and project scope.",
+    alt: "Install lists supported agents. Claude Code and Codex CLI are installed, and Cursor could not be checked because its demo configuration is damaged. The detail panel lists the files managed for Claude Code.",
+    captureCommit: roadmapCommit,
+    captureSource: roadmapSource,
+    docs: `${roadmapGuide}#L190`,
+  },
 ];
 ---
 
-<SiteLayout title="Screenshots | TokenSave" description="See the Overview, Monitor, Status, Doctor, and Discover views in the TokenSave Ratatui terminal app.">
+<SiteLayout title="Screenshots | TokenSave" description="See the views of the TokenSave Ratatui terminal app, from live monitoring to code exploration and agent setup.">
   <header class="intro">
     <h1>Screenshots</h1>
     <p>Explore the Ratatui terminal app for TokenSave. These development previews use demo data and were built as <code>8.0.0-rc.7</code>. Select an image to open it at full size.</p>
