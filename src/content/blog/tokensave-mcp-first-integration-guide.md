@@ -1,6 +1,7 @@
 ---
 title: "TokenSave Is Going MCP-First: A Developer's Integration Guide"
 description: "Learn why TokenSave is adopting MCP as its primary integration interface and how to migrate existing tools to it."
+date: "2026-12-23"
 author: "Andrea Tontini"
 tags: [MCP, Architecture, Integrations, Rust, Developer Tools]
 ---
