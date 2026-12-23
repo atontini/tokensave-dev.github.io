@@ -8,7 +8,7 @@
 import { spawnSync } from "node:child_process";
 
 const lhci = (command, ...args) =>
-  spawnSync("npx", ["--yes", "@lhci/cli@0.16.1", command, ...args], { stdio: "inherit", shell: process.platform === "win32" }).status ?? 1;
+  spawnSync("lhci", [command, ...args], { stdio: "inherit", shell: process.platform === "win32" }).status ?? 1;
 
 const collect = lhci("collect");
 if (collect !== 0) process.exit(collect);
