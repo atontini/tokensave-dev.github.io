@@ -30,11 +30,15 @@ test("all pages use the shared layout, navigation and theme toggle", () => {
 test("SEO metadata uses the production domain and sitemap is enabled", () => {
   const config = readFileSync("astro.config.mjs", "utf8");
   const layout = readFileSync("src/layouts/SiteLayout.astro", "utf8");
+  const workflow = readFileSync(".github/workflows/ci.yml", "utf8");
+  const lighthouseScript = readFileSync("scripts/lighthouse.mjs", "utf8");
   assert.match(config, /site:\s*"https:\/\/tokensave\.dev"/);
   assert.match(config, /integrations:\s*\[sitemap\(\)\]/);
   assert.match(layout, /new URL\(Astro\.url\.pathname,\s*"https:\/\/tokensave\.dev"\)/);
   assert.match(layout, /<link rel="canonical" href=\{canonical\} \/>/);
   assert.match(layout, /\{preview && <meta name="robots" content="noindex, nofollow" \/>\}/);
+  assert.doesNotMatch(workflow.slice(workflow.indexOf("  accessibility:")), /PUBLIC_DEPLOY_CONTEXT:\s*preview/);
+  assert.match(lighthouseScript, /PUBLIC_DEPLOY_CONTEXT === "preview"/);
 
   const lighthouse = JSON.parse(readFileSync("lighthouserc.json", "utf8"));
   const assertions = lighthouse.ci.assert.assertions;

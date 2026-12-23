@@ -7,6 +7,11 @@
 // Settings come from lighthouserc.json.
 import { spawnSync } from "node:child_process";
 
+if (process.env.PUBLIC_DEPLOY_CONTEXT === "preview") {
+  console.error("Lighthouse SEO checks require a production build. Unset PUBLIC_DEPLOY_CONTEXT and rebuild before running npm run lighthouse.");
+  process.exit(1);
+}
+
 const lhci = (command, ...args) =>
   spawnSync("lhci", [command, ...args], { stdio: "inherit", shell: process.platform === "win32" }).status ?? 1;
 
