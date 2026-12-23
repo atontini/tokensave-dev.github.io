@@ -4,7 +4,7 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
 const commit = "5de753aec860a28def2d237f4151545c78685f70";
 const source = `https://github.com/tokensave-dev/tokensave-cli/tree/${commit}`;
 const guides = `https://github.com/tokensave-dev/tokensave-cli/blob/${commit}/docs/guide`;
-const cliGuide = `${guides}/CLI-REFERENCE.md`;
+const cliGuide = `${guides}/CLI-REFERENCE.md?plain=1`;
 const views = [
   {
     id: "overview",
@@ -84,7 +84,7 @@ const views = [
     command: "tokensave tui bench",
     description: "Run the retrieval benchmark on your index and compare runs in the same session. It estimates context size and does not measure correctness.",
     keys: "Press Enter or S to start, Esc to cancel, and S again to repeat the run and see the change.",
-    alt: "Bench shows ten completed queries on the TokenSave repository with estimated savings for each. The detail panel lists baseline and context token estimates and the elapsed time for the selected query.",
+    alt: "The Bench view before a run on the demo TokenSave repository. It lists the project, index branch, built-in set of ten queries and node limit, and says that tokens are estimates and correctness is not measured.",
     docs: `${cliGuide}#L312`,
   },
   {
@@ -93,7 +93,7 @@ const views = [
     command: "tokensave tui install",
     description: "Review and change agent integrations, with the affected files listed before anything is written.",
     keys: "Press Space to mark changes, Enter to review them, Y to apply the reviewed changes, and G to switch between global and project scope.",
-    alt: "Install lists supported agents. Claude Code and Codex CLI are installed, and Cursor could not be checked because its demo configuration is damaged. The detail panel lists the files managed for Claude Code.",
+    alt: "Install lists the supported agents with their state. TokenSave is installed for Claude Code and Codex CLI, and Cursor is marked Could not check. The detail panel lists the files managed for Claude Code.",
     docs: `${cliGuide}#L196`,
   },
 ];
@@ -106,7 +106,9 @@ const views = [
   </header>
 
   <nav class="jump-links" aria-label="Screenshot views">
-    {views.map(({ id, title }) => <a href={`#${id}`}>{title}</a>)}
+    <ul>
+      {views.map(({ id, title }) => <li><a href={`#${id}`}>{title}</a></li>)}
+    </ul>
   </nav>
 
   {views.map(({ id, title, command, description, keys, alt, docs }) => (
@@ -114,8 +116,8 @@ const views = [
       <h2 id={id}>{title}</h2>
       <p>{description}</p>
       <p><code>{command}</code></p>
-      <a class="capture" href={`/screenshots/${id}.png`} aria-label={`Open full-size ${title} screenshot`}>
-        <img src={`/screenshots/${id}.png`} alt={alt} width="1332" height="516" loading={id === "overview" ? "eager" : "lazy"} decoding="async" />
+      <a class="capture" href={`/screenshots/${id}.png`} aria-label={`Open full-size ${title} screenshot`} aria-describedby={`${id}-description`}>
+        <img id={`${id}-description`} src={`/screenshots/${id}.png`} alt={alt} width="1332" height="516" loading={id === "overview" ? "eager" : "lazy"} decoding="async" />
       </a>
       <p>{keys}</p>
       <p>Captured from <a href={source}>CLI revision <code>{commit.slice(0, 7)}</code></a>.</p>
@@ -129,6 +131,7 @@ const views = [
   .intro h1 { font-size: clamp(2.15rem, 6vw, 3.75rem); margin: 0 0 .75rem; }
   .intro p { color: var(--muted); max-width: 68ch; }
   .jump-links { padding: .8rem 0 1.15rem; }
+  .jump-links ul { display: flex; flex-wrap: wrap; gap: .4rem 1rem; list-style: none; margin: 0; padding: 0; }
   .jump-links a { text-decoration: underline; }
   .view { border-top: 1px solid var(--border); padding-top: 1.5rem; margin-bottom: 2.5rem; }
   .view h2 { margin: 0 0 .6rem; }
