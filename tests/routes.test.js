@@ -41,6 +41,7 @@ test("SEO metadata uses the production domain and sitemap is enabled", () => {
   assert.match(lighthouseScript, /PUBLIC_DEPLOY_CONTEXT === "preview"/);
 
   const lighthouse = JSON.parse(readFileSync("lighthouserc.json", "utf8"));
+  assert.equal(lighthouse.ci.collect.numberOfRuns, 3);
   const assertions = lighthouse.ci.assert.assertions;
   assert.deepEqual(assertions["categories:seo"], ["error", { minScore: 0.95 }]);
   assert.deepEqual(assertions["categories:accessibility"], ["error", { minScore: 0.95 }]);
