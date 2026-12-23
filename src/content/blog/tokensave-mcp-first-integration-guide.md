@@ -6,7 +6,6 @@ author: "Andrea Tontini"
 tags: [MCP, Architecture, Integrations, Rust, Developer Tools]
 ---
 
-# TokenSave Is Going MCP-First: A Developer's Integration Guide
 
 As TokenSave evolves into a broader code intelligence ecosystem, we are establishing a new architectural principle: **MCP first.** From now on, external tools integrating with TokenSave should use the Model Context Protocol (MCP) rather than invoking individual CLI commands.
 
