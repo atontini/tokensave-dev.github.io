@@ -226,7 +226,6 @@ For multi-repository applications, use the project-selection mechanisms supporte
 Before, an application might spawn a subprocess for each search and parse its output:
 
 ```python
-# Conceptual legacy pattern; arguments depend on the CLI version.
 result = subprocess.run(cli_arguments, capture_output=True, text=True)
 ```
 
