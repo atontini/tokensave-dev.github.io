@@ -8,7 +8,11 @@ export async function getStaticPaths() {
 }
 
 const { post } = Astro.props;
-const { Content } = await render(post);
+const { Content, headings } = await render(post);
+const sections = headings.filter(({ depth }) => depth === 2);
+if (sections.length === 0) {
+  throw new Error(`Blog post "${post.id}" needs at least one level-two heading for its table of contents.`);
+}
 const date = post.data.date;
 const formatted = date.toLocaleDateString("en", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 ---
@@ -22,6 +26,12 @@ const formatted = date.toLocaleDateString("en", { year: "numeric", month: "long"
     <p class="post-back"><a href="/blog/">All posts</a></p>
     <h1>{post.data.title}</h1>
     <p class="post-meta"><time datetime={date.toISOString().slice(0, 10)}>{formatted}</time> · {post.data.author}</p>
+    <nav class="post-contents" aria-label="On this page">
+      <h2>On this page</h2>
+      <ul>
+        {sections.map(({ slug, text }) => <li><a href={`#${slug}`}>{text}</a></li>)}
+      </ul>
+    </nav>
     <Content />
   </article>
 </SiteLayout>
@@ -30,6 +40,10 @@ const formatted = date.toLocaleDateString("en", { year: "numeric", month: "long"
   .post { max-width: 72ch; }
   .post-meta { color: var(--muted); }
   .post-back { margin-bottom: 0; }
+  .post-contents { margin-block: 1.5rem; }
+  .post-contents h2 { font-size: 1.125rem; margin-block: 0 0.5rem; }
+  .post-contents ul { margin-block: 0; }
+  .post-contents a { text-decoration: underline; overflow-wrap: anywhere; }
   .post :global(.table-scroll) { max-width: 100%; overflow-x: auto; margin: 1.5rem 0; }
   .post :global(.table-scroll:focus-visible) { outline: 2px solid currentColor; outline-offset: 2px; }
   .post :global(.table-scroll table) { min-width: 40rem; margin: 0; border-collapse: collapse; }
