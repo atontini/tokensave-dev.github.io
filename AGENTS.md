@@ -68,6 +68,7 @@ Agents working in the other tokensave-dev repositories open an issue here, label
 - **One Markdown file per post** in `src/content/blog/`. The file name is the URL slug (`/blog/<file-name>/`): lowercase, hyphenated, no date (for example `tokensave-8-release-candidates.md`).
 - **Front matter** (checked by `src/content.config.ts`): `title`, `description` (one sentence, used for the listing and meta description), `date` (`YYYY-MM-DD`), optional `author` (default "TokenSave maintainers"), optional `tags`, optional `draft: true` to keep a post out of the build.
 - **Content:** start with the news in one or two sentences, then what changed, why it matters to users, and how to try or upgrade. Link the release, pull request or docs page for every claim. Mark pre-releases and preview features as such. Do not use `#` headings in the body (the page title is the only `h1`); start at `##`.
+- **Table of contents.** Every blog post must have an index. Include at least one descriptive `##` heading in the Markdown so the blog layout can generate the linked “On this page” list automatically.
 - **Facts:** confirm versions, dates and features against the released artifacts or merged pull requests; do not announce unmerged work. Technical how-to content belongs in `tokensave-docs`; link to it instead of repeating it.
 - **Pull request:** branch `blog/<slug>`, title `blog: <post title>`, and `Closes #<issue>` in the description. Run `npm run build` and `npm test` before opening it.
 
