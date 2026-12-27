@@ -53,7 +53,7 @@ Strict isolation currently requires Linux 6.12 or later and Bubblewrap with user
 
 The PR reports negative controls that reproduce the weaknesses before the corresponding fixes and verify the protections afterward. Tests with the real TokenSave 8.0.0-rc.8 server passed, as did the Rust test suite with lite features. The pinned tasks and five Cargo graders were exercised, although only one of those graders was rerun after the final sandbox change.
 
-This is meaningful engineering validation, but it is not the same as repeating the original agent experiments. When this article first appeared on 25 December, no paid agent session had run in the new sandbox, and a race while processes start was still open. That race is now fixed ([issue #113](https://github.com/tokensave-dev/tokensave-benchmarks/issues/113)), and the paid runs are done.
+This is meaningful engineering validation, but it is not the same as repeating the original agent experiments. When this article first appeared on 25 December, no paid agent session had run in the new sandbox, and a startup race between processes was still open. It is now fixed ([issue #113](https://github.com/tokensave-dev/tokensave-benchmarks/issues/113)), and the paid runs are done.
 
 ## What happened to the published results
 
@@ -64,11 +64,11 @@ We kept the original measurements, marked the affected records, and published th
 - **Adding a feature, two comparisons:** still no cost difference shown with Haiku, and still a higher cost with Sonnet.
 - **Fixing a bug:** the first run showed no saving. The new one shows 25%, but the result is fragile and the two ranges overlap.
 
-The number of correct answers moved more than the costs. In the TokenSave Core caller search, the agent without TokenSave gave 7 correct answers of 20, against 16 before. In ripgrep, the agent with TokenSave gave 10, against 16. We do not know why, and we cannot rule out that the leaks played a part. For most comparisons, the TokenSave version changed too, so differences cannot be put down to the sandbox alone.
+The number of correct answers moved more than the costs. In the TokenSave Core caller search, the agent without TokenSave gave 7 correct answers of 20, against 16 before. In ripgrep, the agent with TokenSave gave 10, against 16. We do not know why. In the Core task, the known leaks do not explain it, because the agent without TokenSave had none of them in that run. In ripgrep, we cannot rule them out. For most comparisons, the TokenSave version changed too, so differences cannot be put down to the sandbox alone.
 
 One comparison of instruction files, without TokenSave, was repeated too and kept its result. Two comparisons between older release candidates were not repeated, because newer versions replace them. They stay marked as not verified.
 
-The [updated benchmark report](/blog/real-world-agent-benchmarks/) has every number, including one warning: in ripgrep, fewer answers were correct with TokenSave. The [isolation page](https://github.com/tokensave-dev/tokensave-benchmarks/blob/0e64b81ababef84ab93116da0f3ab273f9e29667/benchmarks/agent-pilot/ISOLATION.md) lists what each run could reach and what is still open. For example, a session still has network access, because it needs the model.
+The [updated benchmark report](/blog/real-world-agent-benchmarks/) has every number, including one warning: in ripgrep, fewer answers were correct with TokenSave. The [isolation page](https://github.com/tokensave-dev/tokensave-benchmarks/blob/0e64b81ababef84ab93116da0f3ab273f9e29667/benchmarks/agent-pilot/ISOLATION.md) describes the leaks and what is still open, and the [results page](https://github.com/tokensave-dev/tokensave-benchmarks/blob/0e64b81ababef84ab93116da0f3ab273f9e29667/benchmarks/agent-pilot/RESULTS.md#reach-outside-the-trial) lists what each run could reach. For example, a session still has network access, because it needs the model.
 
 ## Lessons for agent benchmark developers
 
