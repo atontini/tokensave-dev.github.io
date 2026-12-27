@@ -2,7 +2,7 @@
 import SiteLayout from "../../layouts/SiteLayout.astro";
 
 const benchRepo = "https://github.com/tokensave-dev/tokensave-benchmarks";
-const agentRuns = `${benchRepo}/tree/main/benchmarks/agent-pilot`;
+const agentRuns = `${benchRepo}/tree/d2611c49c44fbc8518ef4ae6bb64479c29a26045/benchmarks/agent-pilot`;
 
 // Means per trial, calculated from public/data/agent-trials-2026-12-27.csv. The ratios come from each run's report.
 const agentTasks = [
@@ -21,10 +21,10 @@ const agentTasks = [
   <p>Performance and token-saving results depend on repository, agent, model, task and configuration. We do not present a single number as a universal guarantee.</p>
   <section class="card" aria-labelledby="agent-results">
     <h2 id="agent-results">Full agent sessions: eight coding tasks</h2>
-    <p>December 27, 2026 — Claude Code 2.1.354 with Haiku 4.5, release candidates 8 and 9 of TokenSave 8.0.0. Each task ran 16 or 20 times without TokenSave and as often with TokenSave and its agent rules, in a sandbox. A program checked every answer.</p>
+    <p>December 27, 2026 — Claude Code 2.1.354 with Haiku 4.5, release candidates 8 and 9 of TokenSave 8.0.0. Each task ran 16 or 20 times without TokenSave and as often with TokenSave and its rules, which are short instructions that it installs for the agent. All trials ran in a sandbox, and a program checked every answer.</p>
     <div class="result-highlights">
       <div class="result-highlight">
-        <h3>Cost of all eight tasks</h3>
+        <h3>Cost of running each task once</h3>
         <p class="result-number">25% lower</p>
         <p>Without: <strong>$1.32</strong><br />With: <strong>$1.00</strong></p>
         <p>Cost ratio 0.75 (95% interval 0.70 to 0.81)</p>
@@ -33,27 +33,28 @@ const agentTasks = [
         <h3>Cost per correct answer</h3>
         <p class="result-number">20% lower</p>
         <p>Without: <strong>$0.26</strong><br />With: <strong>$0.21</strong></p>
-        <p>Cost ratio 0.80 (95% interval 0.68 to 0.96). This one depends on single tasks.</p>
+        <p>Cost ratio 0.80 (95% interval 0.68 to 0.96). Without one of three tasks, no saving is shown.</p>
       </div>
       <div class="result-highlight">
         <h3>Correct answers</h3>
         <p class="result-number">No difference shown</p>
         <p>Without: <strong>5.0 of 8</strong><br />With: <strong>4.7 of 8</strong></p>
+        <p>Expected when each task runs once. In all trials: 98 of 156 without, 92 of 156 with.</p>
         <p>Difference −0.3 (95% interval −1.0 to +0.4)</p>
       </div>
     </div>
-    <p><strong>This is not a saving you can expect for all coding work.</strong> Most of it comes from tasks where the agent first has to find something. Four of the eight tasks show no cost difference, and with TokenSave the agent gave fewer correct answers on the ripgrep question. Without the two caller searches, the cost is 15% lower, but the cost per correct answer is the same. Leaving out one caller search or the first bug fix is enough to make the lower cost per correct answer uncertain.</p>
+    <p><strong>This is not a saving you can expect for all coding work.</strong> Most of it comes from tasks where the agent first has to find something. Four of the eight tasks show no cost difference, and with TokenSave the agent gave fewer correct answers on the ripgrep question. Two tasks ask for callers, which means every place that uses a function. Without these two, the cost is 15% lower, but no difference is shown in the cost per correct answer. Leaving out one of them, or the bug fix for lost worktree settings, is enough to make the lower cost per correct answer uncertain.</p>
     <div class="benchmark-table-scroll" tabindex="0" role="region" aria-label="Agent benchmark results per task">
     <table class="agent-table">
-      <caption>Cost, input tokens and time are means per trial. A cost ratio below 1 means that TokenSave was cheaper.</caption>
-      <thead><tr><th scope="col">Task</th><th scope="col">Version</th><th scope="col">TokenSave</th><th scope="col">Correct</th><th scope="col">Cost</th><th scope="col">Input tokens</th><th scope="col">Time</th><th scope="col">Cost ratio (95% interval)</th></tr></thead>
+      <caption>Cost, input tokens and time are means per trial. A cost ratio below 1 means that TokenSave was cheaper. Helix is a text editor, and ripgrep is a search tool.</caption>
+      <thead><tr><th scope="col">Task</th><th scope="col">Version</th><th scope="col">Cost ratio (95% interval)</th><th scope="col">TokenSave</th><th scope="col">Correct</th><th scope="col">Cost</th><th scope="col">Input tokens</th><th scope="col">Time</th></tr></thead>
       {agentTasks.map(task => (
         <tbody>
           <tr>
             <th scope="rowgroup" rowspan="2"><a href={`${agentRuns}/results/${task.run}`}>{task.name}</a></th>
             <td rowspan="2">{task.version}</td>
-            <th scope="row">Without</th><td>{task.without.correct}</td><td>{task.without.cost}</td><td>{task.without.tokens}</td><td>{task.without.seconds}</td>
             <td rowspan="2">{task.ratio}</td>
+            <th scope="row">Without</th><td>{task.without.correct}</td><td>{task.without.cost}</td><td>{task.without.tokens}</td><td>{task.without.seconds}</td>
           </tr>
           <tr><th scope="row">With</th><td>{task.with.correct}</td><td>{task.with.cost}</td><td>{task.with.tokens}</td><td>{task.with.seconds}</td></tr>
         </tbody>
@@ -64,9 +65,9 @@ const agentTasks = [
       <li><strong>Eight tasks are few.</strong> The intervals cover only the variation between repetitions. Seen as a sample of all possible tasks, the average cost ratio is 0.71, with an interval of 0.49 to 1.02 that includes no saving.</li>
       <li><strong>Narrow choice:</strong> all tasks are in Rust, four are in TokenSave's own repositories, and most were chosen for other questions.</li>
       <li><strong>One agent and one model.</strong> Costs are Claude Code's estimates.</li>
-      <li><strong>Times leave out the index.</strong> TokenSave first builds one, which took 1 to 4 seconds on average here. Other programs on the test computer can affect the times too.</li>
+      <li><strong>Times leave out the index.</strong> TokenSave first builds one, which took 1 to 4 seconds on average here. With it, the bug fix for lost worktree settings took 20% longer than without TokenSave. Other programs on the test computer can affect the times too.</li>
     </ul>
-    <p><a href="/data/agent-trials-2026-12-27.csv" download>Download the raw numbers of all 312 trials (CSV)</a>. The method and all limits are in the <a href={`${benchRepo}/blob/main/benchmarks/agent-pilot/AGGREGATE.md`}>report on the eight tasks</a>, and the links in the table lead to the full records and exact commands.</p>
+    <p><a href="/data/agent-trials-2026-12-27.csv" download>Download the raw numbers of all 312 trials (CSV)</a>. Three of the runs also tested a third setup, with an older version or without the rules. This page and the file leave it out, and the full records include it. The method and all limits are in the <a href={`${benchRepo}/blob/d2611c49c44fbc8518ef4ae6bb64479c29a26045/benchmarks/agent-pilot/AGGREGATE.md`}>report on the eight tasks</a>, and the links in the table lead to the full records and exact commands.</p>
   </section>
 
   <section class="card" aria-labelledby="historical-results">
