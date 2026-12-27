@@ -115,7 +115,7 @@ The function has eight callers. We ran this task first with rc.6 and again with 
 
 </div>
 
-The cost ratio was 0.28 in both runs. In the rc.8 run, agents with TokenSave also needed 65% less time when both answers were correct.
+The cost ratio was 0.28 in both runs. In the rc.8 run, agents with TokenSave also needed 65% less time when both answers were correct. **Repeated on 27 December:** again 0.28 with rc.8.
 
 **The correct answers need a closer look.** Without TokenSave, many trials did not fail because the agent found the wrong callers:
 
@@ -149,6 +149,8 @@ We have run this task more often than any other. These are all main runs with th
 The seven rows come from five runs: rc.5 and the first rc.7 row share the same trials without TokenSave, and so do the second rc.7 row and rc.8.
 
 **The cost was lower in every run, but not every run counts as a saving by our own rule.** The agent without TokenSave was right every time. With rc.5 (14 of 20, McNemar p = 0.031) and in the second run of rc.7 (12 of 20, p = 0.008), clearly fewer answers were correct. The next section explains why.
+
+**Repeated on 27 December:** 0.52 with Haiku and 0.63 with Sonnet, both with rc.8 and 20 of 20 correct answers on each side.
 
 With Sonnet the saving is smaller. Sonnet already works with few steps: about four model calls without TokenSave and three with it, against thirteen and seven for Haiku in the same build. Its input tokens hardly changed (ratio 0.93, 0.84 to 1.04). The saving came from writing less to the prompt cache and from shorter output.
 
@@ -269,7 +271,9 @@ This table covers the nine main runs up to 22 December.
 
 ### The tools have a fixed price
 
-Before the agent does anything, it has to read what the tools do. TokenSave and its rules add about 2,900 tokens for Haiku and 3,900 for Sonnet to the first model call. Later calls probably carry them again, mostly at the lower price for cached text, but our records cannot confirm that.
+Before the agent does anything, it has to read what the tools do. TokenSave and its rules add about 2,900 tokens for Haiku and 3,900 for Sonnet to the first model call. Later calls carry them again, at the lower price for cached text.
+
+**Measured on 27 December:** in a [run on a task that needs no code search](https://github.com/tokensave-dev/tokensave-benchmarks/tree/7b348c99e825d580948c5e59052539d174be3501/benchmarks/agent-pilot/results/2026-12-27-connected-unused-rc9), no agent called TokenSave when it was connected without its rules. It still added 2,521 tokens to the first call. We calculate that this is about 4% of the cost of a trial on that small task. The run shows no cost difference (ratio 1.06, 0.87 to 1.29), but it could not have detected one that small.
 
 In the Haiku caller search, the agent needed 7 model calls instead of 13, and TokenSave halved the size of the tool results. That earns back the fixed price. In the Sonnet feature task, it needed 5.2 calls instead of 4.5, so there was nothing to earn it back with.
 
@@ -297,7 +301,7 @@ We build a new index before every trial and measure it separately. If we count i
 
 These are the latest of the first runs. In earlier Helix runs with Haiku, the time saving was smaller, and with rc.5 and rc.7 none was shown once the index is counted.
 
-**Repeated on 27 December:** the caller searches needed 27% to 59% less time without the index. With it, the two Haiku searches still needed 39% and 54% less. With Sonnet, no difference is shown any more (ratio 0.98, 0.93 to 1.03).
+**Repeated on 27 December:** the caller searches needed 27% to 59% less time without the index. With it, the two Haiku searches still needed 39% and 54% less. In TokenSave Core, that rests on only 7 pairs with two correct answers. With Sonnet, no difference is shown any more (ratio 0.98, 0.93 to 1.03).
 
 In daily use, you build the index once and then only update it. Your numbers may then be closer to the first column, but we have not measured this yet.
 
