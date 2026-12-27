@@ -1,21 +1,47 @@
 ---
 title: "What our real-world agent benchmarks are teaching us about TokenSave"
-description: "Historical agent benchmark results, their limitations, and how we addressed potential evaluation leakage."
+description: "Where TokenSave makes a coding agent cheaper and where it does not, with all results repeated in a strict sandbox."
 date: 2026-12-24
 tags: [benchmarks, agents, performance, mcp]
 ---
 
-Does a code graph make a coding agent cheaper? It depends on the task. When Claude Code had to find every caller of a function, TokenSave cut the estimated cost by 33% to 72%. When it had to add a feature, fix a bug or work out what a change would break, we found no saving, and one feature task cost 10% more.
+Does a code graph make a coding agent cheaper? It depends on the task. When Claude Code had to find every caller of a function, TokenSave cut the estimated cost by 37% to 72%. A bug fix became 25% cheaper, but that result is fragile. When the agent had to add a feature or work out what a change would break, we found no saving, and one feature task cost 14% more.
 
 This is a progress report, not a general promise. We publish the failed and unclear experiments next to the good ones, because we want to know where TokenSave helps, where it gets in the way and what we have to improve. The work is tracked in [issue #3](https://github.com/tokensave-dev/tokensave-benchmarks/issues/3) of our benchmark repository.
 
-All results come from pre-release versions of TokenSave 8.0.0 ("rc" means release candidate): published ones, or our own build of rc.6 with one fix added. The latest stable release is still [v7.19.1](https://github.com/tokensave-dev/tokensave-cli/releases/tag/v7.19.1).
+All results come from pre-release versions of TokenSave 8.0.0 ("rc" means release candidate). The current results use rc.8 and rc.9. The first ones used published versions, or our own build of rc.6 with one fix added. The latest stable release is still [v7.19.1](https://github.com/tokensave-dev/tokensave-cli/releases/tag/v7.19.1).
 
-## Update — 25 December 2026: benchmark isolation
+## Update — 27 December 2026: the repeated results
 
-A subsequent audit found that 46 of 52 historical record files came from runs where evaluation leakage was possible. No record shows actual exploitation. The historical measurements below are preserved, but affected comparisons await revalidation under strict isolation. Read our [dedicated article on the findings, fixes and remaining limitations](/blog/benchmark-isolation-lessons/).
+We repeated all eight comparisons in a strict sandbox, where agents cannot reach the answers or the hidden tests. An [audit](/blog/benchmark-isolation-lessons/) had found that this was possible in most earlier runs. No record shows that an agent did it. **These are now our current results:**
 
-## The results at a glance
+<div class="table-scroll" role="region" aria-label="Results repeated in the sandbox on 27 December" tabindex="0">
+
+| Task | Model | TokenSave | Correct, without | Correct, with | Cost, without | Cost, with | Cost ratio (95% interval) |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| [Find callers in TokenSave Core](https://github.com/tokensave-dev/tokensave-benchmarks/tree/0e64b81ababef84ab93116da0f3ab273f9e29667/benchmarks/agent-pilot/results/2026-12-27-source-reader-isolated-rc8) | Haiku 4.5 | rc.8 | 7 of 20 | 20 of 20 | $3.71 | $1.09 | **0.28** (0.24 to 0.34) |
+| [Find callers in Helix](https://github.com/tokensave-dev/tokensave-benchmarks/tree/0e64b81ababef84ab93116da0f3ab273f9e29667/benchmarks/agent-pilot/results/2026-12-27-helix-isolated-rc8) | Haiku 4.5 | rc.8 | 20 of 20 | 20 of 20 | $1.83 | $0.97 | **0.52** (0.43 to 0.63) |
+| [Find callers in Helix](https://github.com/tokensave-dev/tokensave-benchmarks/tree/0e64b81ababef84ab93116da0f3ab273f9e29667/benchmarks/agent-pilot/results/2026-12-27-helix-sonnet-isolated-rc8) | Sonnet 5.6 | rc.8 | 20 of 20 | 20 of 20 | $1.27 | $0.82 | **0.63** (0.58 to 0.69) |
+| [Fix a bug in two files of TokenSave Core](https://github.com/tokensave-dev/tokensave-benchmarks/tree/0e64b81ababef84ab93116da0f3ab273f9e29667/benchmarks/agent-pilot/results/2026-12-27-undecided-calls-isolated-rc8) | Haiku 4.5 | rc.8 | 10 of 16 | 9 of 16 | $4.53 | $3.38 | **0.75** (0.58 to 0.97) |
+| [Find what a change breaks in Helix](https://github.com/tokensave-dev/tokensave-benchmarks/tree/0e64b81ababef84ab93116da0f3ab273f9e29667/benchmarks/agent-pilot/results/2026-12-27-helix-field-impact-rc9) | Haiku 4.5 | rc.9 | 8 of 20 | 9 of 20 | $3.76 | $3.77 | 0.99 (0.83 to 1.18) |
+| [Find what a change breaks in ripgrep](https://github.com/tokensave-dev/tokensave-benchmarks/tree/0e64b81ababef84ab93116da0f3ab273f9e29667/benchmarks/agent-pilot/results/2026-12-27-ripgrep-impact-rc9) | Haiku 4.5 | rc.9 | 17 of 20 | 10 of 20 | $2.89 | $2.87 | 1.02 (0.88 to 1.18) |
+| [Add a feature to Helix](https://github.com/tokensave-dev/tokensave-benchmarks/tree/0e64b81ababef84ab93116da0f3ab273f9e29667/benchmarks/agent-pilot/results/2026-12-27-helix-short-hex-isolated-rc8) | Haiku 4.5 | rc.8 | 5 of 20 | 3 of 20 | $3.24 | $3.13 | 0.95 (0.77 to 1.16) |
+| [Add a feature to Helix](https://github.com/tokensave-dev/tokensave-benchmarks/tree/0e64b81ababef84ab93116da0f3ab273f9e29667/benchmarks/agent-pilot/results/2026-12-27-helix-short-hex-sonnet-isolated-rc8) | Sonnet 5.6 | rc.8 | 20 of 20 | 20 of 20 | $2.13 | $2.42 | **1.14** (1.01 to 1.28) |
+
+</div>
+
+A cost ratio of 0.50 means half the cost. If the range includes 1.00, we have not shown a difference.
+
+- **Finding callers:** the savings remain, at 37% to 72%. In TokenSave Core, only 7 of 20 answers without TokenSave were correct, against 16 in the first rc.8 run. We do not know why, so do not read 20 against 7 as a stable gap.
+- **Fixing a bug:** now a 25% saving, but a fragile one. Without any one of 6 of the 16 pairs, the range would reach 1.00. The first run showed no saving, and the two ranges overlap.
+- **Finding what a change breaks:** still no cost difference shown. **In ripgrep, 10 of 20 answers were correct with TokenSave and 17 without it.** The planned test does not show a difference (McNemar p = 0.065), but a second one that we had not planned gives p = 0.041. We treat this as a warning.
+- **Adding a feature:** still no cost difference shown with Haiku. With Sonnet, TokenSave cost 14% more. Without any one of 8 of the 20 pairs, that range would include 1.00.
+
+The TokenSave versions also changed since the first runs, so a changed result cannot be put down to the sandbox alone. We do not mix old and new trials. On the two caller searches, we also compared [rc.9 with rc.8](https://github.com/tokensave-dev/tokensave-benchmarks/tree/0e64b81ababef84ab93116da0f3ab273f9e29667/benchmarks/agent-pilot/results/2026-12-27-helix-rc9) and showed no difference in cost.
+
+**Everything below describes the first runs, up to 24 December,** unless it says otherwise. We keep those numbers as we published them.
+
+## The first results at a glance
 
 Each row compares the same agent, task and code with and without TokenSave. "With" means the TokenSave tools plus the rules that `tokensave install` writes for Claude Code. A cost ratio of 0.50 means half the cost. If the range includes 1.00, we have not shown a difference.
 
@@ -35,7 +61,7 @@ Each row compares the same agent, task and code with and without TokenSave. "Wit
 </div>
 
 - **Costs** are Claude Code's estimates for all trials together, including the failed ones. They are not a bill.
-- **Correct answers:** in none of these rows is the difference statistically significant. That does not prove that both are equally good.
+- **Correct answers:** in none of these first runs is the difference statistically significant. That does not prove that both are equally good.
 - **Versions:** the two Haiku caller searches use 8.0.0-rc.8. The bug fix uses rc.6. The other five rows use rc.6 with a [fix for a wrong call link](#the-benchmark-found-a-real-bug). We built that version ourselves and never published it.
 
 [Helix](https://github.com/helix-editor/helix), a text editor, and [ripgrep](https://github.com/BurntSushi/ripgrep), a search tool, are Rust projects that have nothing to do with TokenSave.
@@ -131,7 +157,7 @@ While preparing the Helix task, we noticed that TokenSave linked one call to the
 
 **With rc.7, TokenSave was cheaper but worse than no TokenSave** (McNemar p = 0.008). The same was true for rc.5 in an earlier run (p = 0.031). Six of its eight failed answers missed only the caller affected by the bug. No rc.8 answer missed it. In that earlier run, nine of the eleven failed answers with rc.7 and rc.5 also missed only this caller.
 
-If you use an earlier release candidate, we recommend [updating to rc.8](https://github.com/tokensave-dev/tokensave-cli/releases/tag/v8.0.0-rc.8).
+If you use an earlier release candidate, we recommend [updating to rc.9](/blog/tokensave-8-rc9/), which includes the fix.
 
 There are limits to this result:
 
@@ -160,6 +186,8 @@ The task `undecided-calls` asks for a real bug fix in two files of TokenSave Cor
 
 The cost ratio is 0.88 (0.69 to 1.13). The agent searched 36% less, but that did not lead to a proven saving. A smaller saving is possible, and this run cannot show it.
 
+**Repeated on 27 December:** a ratio of 0.75 (0.58 to 0.97), a fragile saving, with 9 correct fixes against 10 without TokenSave.
+
 Eleven of the 16 agents with TokenSave used it. Seven of these 11 fixed the bug, against one of the five that did not use it. That looks good, but the agents chose this themselves, so it does not show that TokenSave was the reason.
 
 [Report](https://github.com/tokensave-dev/tokensave-benchmarks/tree/2928480e7dfe2f599cfa4336078714d45eec0543/benchmarks/agent-pilot/results/2026-12-20-undecided-calls-16)
@@ -181,6 +209,7 @@ What if a data structure gets a new required field? Which functions have to chan
 
 - **Helix:** eight correct answers against three looks promising, but it can be chance (Fisher p = 0.16). No difference in cost was shown. TokenSave replaced most of the agent's searching, but needed about as many calls of its own.
 - **ripgrep:** no difference shown in cost or correct answers. All six wrong answers, on both sides, missed the same function.
+- **Repeated on 27 December:** again no cost difference shown. Helix gave 9 correct answers against 8, so the lead of the first run did not remain. ripgrep gave 10 against 17, and all 12 wrong answers missed that same function.
 
 [Helix report](https://github.com/tokensave-dev/tokensave-benchmarks/tree/2928480e7dfe2f599cfa4336078714d45eec0543/benchmarks/agent-pilot/results/2026-12-22-helix-field-impact-20) · [ripgrep report](https://github.com/tokensave-dev/tokensave-benchmarks/tree/2928480e7dfe2f599cfa4336078714d45eec0543/benchmarks/agent-pilot/results/2026-12-22-ripgrep-loop-error-impact-20)
 
@@ -200,7 +229,8 @@ The agent adds short color codes such as `#abc` to the themes of Helix, a featur
 </div>
 
 - **Haiku:** no difference shown. 29 of the 30 failed changes failed only one test, which checks a color with an unusual character. The real Helix change fails that test too.
-- **Sonnet:** every change was correct, but TokenSave cost **10% more** (1.10, 1.03 to 1.19) and used 56% more input tokens. Every agent called TokenSave, and still searched and read almost as much as before: 121 times instead of 137.
+- **Sonnet:** every change was correct, but TokenSave cost **10% more** (1.10, 1.03 to 1.19) and used 56% more input tokens (geometric mean over the pairs; the medians in the table differ by 71%). Every agent called TokenSave, and still searched and read almost as much as before: 121 times instead of 137.
+- **Repeated on 27 December:** Haiku 0.95 (0.77 to 1.16), Sonnet 1.14 (1.01 to 1.28).
 
 [Haiku report](https://github.com/tokensave-dev/tokensave-benchmarks/tree/2928480e7dfe2f599cfa4336078714d45eec0543/benchmarks/agent-pilot/results/2026-12-22-helix-short-hex-20) · [Sonnet report](https://github.com/tokensave-dev/tokensave-benchmarks/tree/2928480e7dfe2f599cfa4336078714d45eec0543/benchmarks/agent-pilot/results/2026-12-22-helix-short-hex-sonnet-20)
 
@@ -295,7 +325,7 @@ Claude Code can load skills, short guides that the agent opens when it needs the
 
 ### Calls that fail
 
-In the nine main runs up to 22 December, 18 TokenSave calls failed in 176 trials, all of them to the tool that reads files. In 11 of them, the agent probably used parameter names that the tool does not know, and at least six times these seem to be the names from Claude Code's own reading tool. **This is not solved.** In the two rc.8 runs, 18 calls failed in only 40 trials, again all to this tool. In the 40 rc.7 trials of the same runs, 16 calls failed, so the two versions are about equal here. We want TokenSave to [accept those names too](https://github.com/tokensave-dev/tokensave-mcp/issues/84).
+In the nine main runs up to 22 December, 18 TokenSave calls failed in 176 trials, all of them to the tool that reads files. In 11 of them, the agent probably used parameter names that the tool does not know, and at least six times these seem to be the names from Claude Code's own reading tool. In the two rc.8 runs, 18 calls failed in only 40 trials, again all to this tool. In the 40 rc.7 trials of the same runs, 16 calls failed, so the two versions are about equal here. Since rc.9, TokenSave [accepts the names `file_path`, `offset` and `limit` too](https://github.com/tokensave-dev/tokensave-mcp/issues/84).
 
 The full analysis is in [what the agents did](https://github.com/tokensave-dev/tokensave-benchmarks/blob/2928480e7dfe2f599cfa4336078714d45eec0543/benchmarks/agent-pilot/TRAJECTORY-FINDINGS.md).
 
@@ -319,11 +349,11 @@ The full analysis is in [what the agents did](https://github.com/tokensave-dev/t
 - **Known code.** The projects are public, so the models may have seen them in training. That applies with and without TokenSave.
 - **Early runs were less isolated.** In the runs of 20 December, including the bug fix, Claude Code used a normal home folder. No instructions were loaded. All later runs in this post use an isolated home. The Helix caller search was repeated that way, with a similar cost ratio. That run replaced a provisional one of the same day in a normal home, which had 20 of 20 correct answers without TokenSave, 19 of 20 with it and a cost ratio of 0.51.
 - **Built-in plugins** of Claude Code may have been active on both sides, also in later runs.
-- **Access to other files.** Until 23 December, agents on both sides could in theory open files outside their copy of the code. For the tasks with hidden tests, that includes the folder with the tests. The prompts did not mention it, but our records cannot show whether anyone did. The initial mitigation did not address every isolation path; see the 25 December update above.
+- **Access to other files.** Until 23 December, agents on both sides could in theory open files outside their copy of the code. For the tasks with hidden tests, that includes the folder with the tests. The prompts did not mention it, but our records cannot show whether anyone did. All eight comparisons are now [repeated in a sandbox](#update--27-december-2026-the-repeated-results). The comparisons of rc.7 with rc.5 and of rc.8 with rc.7 are not, because newer versions replace these, so they stay unverified.
 
 ## Try it yourself
 
-The [benchmark repository](https://github.com/tokensave-dev/tokensave-benchmarks) has the records of every trial, the exact versions, the commands and [one table with all runs](https://github.com/tokensave-dev/tokensave-benchmarks/blob/2928480e7dfe2f599cfa4336078714d45eec0543/benchmarks/agent-pilot/RESULTS.md), also the pilots. The records leave out prompts, answers and local paths. That protects private data, but it also means that we cannot look up why a certain answer was wrong.
+The [benchmark repository](https://github.com/tokensave-dev/tokensave-benchmarks) has the records of every trial, the exact versions, the commands and [one table with all runs](https://github.com/tokensave-dev/tokensave-benchmarks/blob/0e64b81ababef84ab93116da0f3ab273f9e29667/benchmarks/agent-pilot/RESULTS.md), also the pilots. The records leave out prompts, answers and local paths. That protects private data, but it also means that we cannot look up why a certain answer was wrong.
 
 Strict isolation now requires Linux 6.12 or later and Bubblewrap with user namespaces. Do not use the unsandboxed override for confirmatory comparisons.
 
@@ -350,7 +380,7 @@ tokensave-bench agent report --input helix.jsonl
 
 ## What's next
 
-1. **Compare every new release with the one before it,** with the same tasks and a run without TokenSave, as we did for rc.8.
+1. **Compare every new release with the one before it,** with the same tasks and a run without TokenSave, as we did for rc.8 and rc.9.
 2. **More kinds of tasks,** especially more features, bug fixes and a test-writing task that works.
 3. **Less overhead.** Shorter tool descriptions and smaller answers, and rules that leave simple edits to the agent's own tools. These are ideas that we still have to test.
 4. **Test hooks on their own,** and find out why the agent never opens the skill.
@@ -360,7 +390,7 @@ You can follow the work in [issue #3](https://github.com/tokensave-dev/tokensave
 
 ## What we take from this
 
-Historical runs suggest that TokenSave may make finding callers cheaper and faster, but the affected comparisons need revalidation under strict isolation. They do not establish savings for every task. Before rc.8, a bug made it miss a caller in our Helix task. The runs without a saving and the missed callers taught us as much as the best numbers.
+TokenSave makes finding callers cheaper in our tasks, and that result held when we repeated it under strict isolation. It does not save on every task, and in one of them the answers may even be worse. Before rc.8, a bug made it miss a caller in our Helix task. The runs without a saving and the missed callers taught us as much as the best numbers.
 
 We will keep doing this: measure what real agents do, fix what goes wrong, and run the same tasks again.
 
