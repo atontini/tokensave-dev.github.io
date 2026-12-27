@@ -1,6 +1,6 @@
 ---
 title: "Benchmarking AI agents is hard: how we addressed evaluation leakage"
-description: "What an isolation audit revealed about our agent benchmarks, how we hardened the runner, and what remains to be validated."
+description: "What an isolation audit revealed about our agent benchmarks, how we hardened the runner, and what the repeated runs showed."
 date: 2026-12-25
 tags: [benchmarks, agents, security, mcp]
 ---
@@ -9,7 +9,9 @@ A benchmark should measure how well an agent solves a task, not how much of the 
 
 Of 52 historical benchmark record files, 46 came from runs where at least one isolation weakness was possible. We reproduced the weaknesses in controlled tests, but found no record showing that an agent actually exploited them. This is not evidence that 46 results were incorrect. It is evidence that our methodology needed stronger controls.
 
-This article explains what we found, what we changed, and what we still need to validate.
+This article explains what we found, what we changed, and what happened when we repeated the experiments.
+
+**Update, 27 December 2026:** we have repeated the affected main results in the new sandbox. All three savings on caller searches remained. [Jump to the results](#what-happened-to-the-published-results).
 
 ## Where the boundary failed
 
@@ -51,15 +53,22 @@ Strict isolation currently requires Linux 6.12 or later and Bubblewrap with user
 
 The PR reports negative controls that reproduce the weaknesses before the corresponding fixes and verify the protections afterward. Tests with the real TokenSave 8.0.0-rc.8 server passed, as did the Rust test suite with lite features. The pinned tasks and five Cargo graders were exercised, although only one of those graders was rerun after the final sandbox change.
 
-This is meaningful engineering validation, but it is not the same as repeating the original agent experiments. At the time of writing, no paid live-agent session has been run under the new sandbox. A residual process-startup race and other reliability limitations remain tracked in [issue #113](https://github.com/tokensave-dev/tokensave-benchmarks/issues/113).
+This is meaningful engineering validation, but it is not the same as repeating the original agent experiments. When this article first appeared on 25 December, no paid agent session had run in the new sandbox, and a startup race between processes was still open. It is now fixed ([issue #113](https://github.com/tokensave-dev/tokensave-benchmarks/issues/113)), and the paid runs are done.
 
-## What happens to the published results?
+## What happened to the published results
 
-We are preserving the original measurements and marking affected records rather than silently replacing them. The [original benchmark report](/blog/real-world-agent-benchmarks/) now carries a methodological disclosure.
+We kept the original measurements, marked the affected records, and published the new runs next to them. On 27 December, we repeated eight comparisons with and without TokenSave in the sandbox. Seven kept their conclusion:
 
-The next steps are to resolve remaining isolation issues, run a live-agent smoke test, repeat affected comparisons with pinned configurations, and publish the new records alongside the originals. We will reassess correctness and cost rather than assume the original conclusions hold.
+- **Finding callers, three comparisons:** the savings remain, at 37% to 72%.
+- **Finding what a change breaks, two comparisons:** still no cost difference shown.
+- **Adding a feature, two comparisons:** still no cost difference shown with Haiku, and still a higher cost with Sonnet.
+- **Fixing a bug:** the first run showed no saving. The new one shows 25%, but the result is fragile and the two ranges overlap.
 
-The audit estimates a maximum of $159.24 to repeat the affected main experiments. Those reruns have not started.
+The number of correct answers moved more than the costs. In the TokenSave Core caller search, the agent without TokenSave gave 7 correct answers of 20, against 16 before. In ripgrep, the agent with TokenSave gave 10, against 16. We do not know why. In the Core task, the known leaks do not explain it, because the agent without TokenSave had none of them in that run. In ripgrep, we cannot rule them out. For most comparisons, the TokenSave version changed too, so differences cannot be put down to the sandbox alone.
+
+One comparison of instruction files, without TokenSave, was repeated too and kept its result. Two comparisons between older release candidates were not repeated, because newer versions replace them. They stay marked as not verified.
+
+The [updated benchmark report](/blog/real-world-agent-benchmarks/) has every number, including one warning: in ripgrep, fewer answers were correct with TokenSave. The [isolation page](https://github.com/tokensave-dev/tokensave-benchmarks/blob/0e64b81ababef84ab93116da0f3ab273f9e29667/benchmarks/agent-pilot/ISOLATION.md) describes the leaks and what is still open, and the [results page](https://github.com/tokensave-dev/tokensave-benchmarks/blob/0e64b81ababef84ab93116da0f3ab273f9e29667/benchmarks/agent-pilot/RESULTS.md#reach-outside-the-trial) lists what each run could reach. For example, a session still has network access, because it needs the model.
 
 ## Lessons for agent benchmark developers
 
@@ -69,4 +78,4 @@ Finally, distinguish observed contamination from possible contamination, and dis
 
 A benchmark is useful when it helps us discover what is wrong, including what is wrong with the benchmark itself.
 
-Follow the ongoing work in [issue #104](https://github.com/tokensave-dev/tokensave-benchmarks/issues/104) and [issue #113](https://github.com/tokensave-dev/tokensave-benchmarks/issues/113).
+The work is documented in [issue #104](https://github.com/tokensave-dev/tokensave-benchmarks/issues/104).
