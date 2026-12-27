@@ -2,10 +2,73 @@
 import SiteLayout from "../../layouts/SiteLayout.astro";
 
 const benchRepo = "https://github.com/tokensave-dev/tokensave-benchmarks";
+const agentRuns = `${benchRepo}/tree/main/benchmarks/agent-pilot`;
+
+// Means per trial, calculated from public/data/agent-trials-2026-12-27.csv. The ratios come from each run's report.
+const agentTasks = [
+  { name: "Find callers in TokenSave Core", run: "2026-12-27-source-reader-rc9", version: "rc.9", ratio: "0.31 (0.25 to 0.40)", without: { correct: "14 of 20", cost: "$0.173", tokens: "660,995", seconds: "68 s" }, with: { correct: "18 of 20", cost: "$0.060", tokens: "161,882", seconds: "31 s" } },
+  { name: "Find callers in Helix", run: "2026-12-27-helix-rc9", version: "rc.9", ratio: "0.46 (0.40 to 0.53)", without: { correct: "19 of 20", cost: "$0.091", tokens: "285,113", seconds: "41 s" }, with: { correct: "19 of 20", cost: "$0.042", tokens: "93,381", seconds: "20 s" } },
+  { name: "Fix a bug in TokenSave Core: lost worktree settings", run: "2026-12-27-worktree-config-rc9", version: "rc.9", ratio: "0.62 (0.53 to 0.73)", without: { correct: "20 of 20", cost: "$0.227", tokens: "788,449", seconds: "55 s" }, with: { correct: "20 of 20", cost: "$0.141", tokens: "540,153", seconds: "62 s" } },
+  { name: "Fix a bug in two files of TokenSave Core", run: "2026-12-27-undecided-calls-isolated-rc8", version: "rc.8", ratio: "0.75 (0.58 to 0.97)", without: { correct: "10 of 16", cost: "$0.283", tokens: "1,152,267", seconds: "104 s" }, with: { correct: "9 of 16", cost: "$0.211", tokens: "924,900", seconds: "92 s" } },
+  { name: "Add a feature to Helix", run: "2026-12-27-helix-short-hex-isolated-rc8", version: "rc.8", ratio: "0.95 (0.77 to 1.16)", without: { correct: "5 of 20", cost: "$0.162", tokens: "389,940", seconds: "89 s" }, with: { correct: "3 of 20", cost: "$0.157", tokens: "531,933", seconds: "89 s" } },
+  { name: "Find what a change breaks in Helix", run: "2026-12-27-helix-field-impact-rc9", version: "rc.9", ratio: "0.99 (0.83 to 1.18)", without: { correct: "8 of 20", cost: "$0.188", tokens: "680,454", seconds: "89 s" }, with: { correct: "9 of 20", cost: "$0.188", tokens: "741,524", seconds: "90 s" } },
+  { name: "Fix a bug in the benchmark tool, place named", run: "2026-12-27-connected-unused-rc9", version: "rc.9", ratio: "0.99 (0.83 to 1.19)", without: { correct: "5 of 20", cost: "$0.054", tokens: "47,395", seconds: "41 s" }, with: { correct: "4 of 20", cost: "$0.054", tokens: "64,073", seconds: "37 s" } },
+  { name: "Find what a change breaks in ripgrep", run: "2026-12-27-ripgrep-impact-rc9", version: "rc.9", ratio: "1.02 (0.88 to 1.18)", without: { correct: "17 of 20", cost: "$0.145", tokens: "493,997", seconds: "83 s" }, with: { correct: "10 of 20", cost: "$0.144", tokens: "523,304", seconds: "83 s" } },
+];
 ---
-<SiteLayout title="Benchmarks | TokenSave" description="Published TokenSave retrieval benchmark results, raw data, methodology and reproduction instructions.">
+<SiteLayout title="Benchmarks | TokenSave" description="Published TokenSave agent and retrieval benchmark results, raw data, methodology and reproduction instructions.">
   <h1>Benchmarks</h1>
   <p>Performance and token-saving results depend on repository, agent, model, task and configuration. We do not present a single number as a universal guarantee.</p>
+  <section class="card" aria-labelledby="agent-results">
+    <h2 id="agent-results">Full agent sessions: eight coding tasks</h2>
+    <p>December 27, 2026 — Claude Code 2.1.354 with Haiku 4.5, release candidates 8 and 9 of TokenSave 8.0.0. Each task ran 16 or 20 times without TokenSave and as often with TokenSave and its agent rules, in a sandbox. A program checked every answer.</p>
+    <div class="result-highlights">
+      <div class="result-highlight">
+        <h3>Cost of all eight tasks</h3>
+        <p class="result-number">25% lower</p>
+        <p>Without: <strong>$1.32</strong><br />With: <strong>$1.00</strong></p>
+        <p>Cost ratio 0.75 (95% interval 0.70 to 0.81)</p>
+      </div>
+      <div class="result-highlight">
+        <h3>Cost per correct answer</h3>
+        <p class="result-number">20% lower</p>
+        <p>Without: <strong>$0.26</strong><br />With: <strong>$0.21</strong></p>
+        <p>Cost ratio 0.80 (95% interval 0.68 to 0.96). This one depends on single tasks.</p>
+      </div>
+      <div class="result-highlight">
+        <h3>Correct answers</h3>
+        <p class="result-number">No difference shown</p>
+        <p>Without: <strong>5.0 of 8</strong><br />With: <strong>4.7 of 8</strong></p>
+        <p>Difference −0.3 (95% interval −1.0 to +0.4)</p>
+      </div>
+    </div>
+    <p><strong>This is not a saving you can expect for all coding work.</strong> Most of it comes from tasks where the agent first has to find something. Four of the eight tasks show no cost difference, and with TokenSave the agent gave fewer correct answers on the ripgrep question. Without the two caller searches, the cost is 15% lower, but the cost per correct answer is the same. Leaving out one caller search or the first bug fix is enough to make the lower cost per correct answer uncertain.</p>
+    <div class="benchmark-table-scroll" tabindex="0" role="region" aria-label="Agent benchmark results per task">
+    <table class="agent-table">
+      <caption>Cost, input tokens and time are means per trial. A cost ratio below 1 means that TokenSave was cheaper.</caption>
+      <thead><tr><th scope="col">Task</th><th scope="col">Version</th><th scope="col">TokenSave</th><th scope="col">Correct</th><th scope="col">Cost</th><th scope="col">Input tokens</th><th scope="col">Time</th><th scope="col">Cost ratio (95% interval)</th></tr></thead>
+      {agentTasks.map(task => (
+        <tbody>
+          <tr>
+            <th scope="rowgroup" rowspan="2"><a href={`${agentRuns}/results/${task.run}`}>{task.name}</a></th>
+            <td rowspan="2">{task.version}</td>
+            <th scope="row">Without</th><td>{task.without.correct}</td><td>{task.without.cost}</td><td>{task.without.tokens}</td><td>{task.without.seconds}</td>
+            <td rowspan="2">{task.ratio}</td>
+          </tr>
+          <tr><th scope="row">With</th><td>{task.with.correct}</td><td>{task.with.cost}</td><td>{task.with.tokens}</td><td>{task.with.seconds}</td></tr>
+        </tbody>
+      ))}
+    </table>
+    </div>
+    <ul>
+      <li><strong>Eight tasks are few.</strong> The intervals cover only the variation between repetitions. Seen as a sample of all possible tasks, the average cost ratio is 0.71, with an interval of 0.49 to 1.02 that includes no saving.</li>
+      <li><strong>Narrow choice:</strong> all tasks are in Rust, four are in TokenSave's own repositories, and most were chosen for other questions.</li>
+      <li><strong>One agent and one model.</strong> Costs are Claude Code's estimates.</li>
+      <li><strong>Times leave out the index.</strong> TokenSave first builds one, which took 1 to 4 seconds on average here. Other programs on the test computer can affect the times too.</li>
+    </ul>
+    <p><a href="/data/agent-trials-2026-12-27.csv" download>Download the raw numbers of all 312 trials (CSV)</a>. The method and all limits are in the <a href={`${benchRepo}/blob/main/benchmarks/agent-pilot/AGGREGATE.md`}>report on the eight tasks</a>, and the links in the table lead to the full records and exact commands.</p>
+  </section>
+
   <section class="card" aria-labelledby="historical-results">
     <h2 id="historical-results">Latest published retrieval results</h2>
     <p>December 6, 2026 — TokenSave 7.19.1, ten standard questions per repository, five independent index builds per repository.</p>
@@ -192,6 +255,16 @@ copilot -C ~/bench/with --model "$MODEL" --allow-all-tools --deny-tool=write \
     min-width: 0;
     overflow-x: auto;
   }
+  .agent-table { border-collapse: collapse; }
+  .agent-table caption { text-align: left; }
+  .agent-table th, .agent-table td {
+    padding: 0.25rem 0.75rem 0.25rem 0;
+    text-align: left;
+    vertical-align: top;
+    white-space: nowrap;
+  }
+  .agent-table th[scope="rowgroup"] { min-width: 11rem; white-space: normal; }
+  .agent-table tbody { border-top: 1px solid currentColor; }
   .benchmark-table-scroll:focus-visible {
     outline: 2px solid currentColor;
     outline-offset: 2px;
