@@ -53,7 +53,7 @@ const unused = additionalSandboxChecks.unusedOverhead;
   </div>
 
   <p class="provenance-strip">
-    <strong>Release-candidate vs. stable status:</strong> All sandbox-validated end-to-end agent results below were recorded on <strong><time datetime={provenance.agentBenchmarkDate}>December 27, 2026</time></strong> with <strong>Claude Code {haikuMix.agentVersion}</strong> and pre-release builds <strong>TokenSave 8.0.0-rc.8 and 8.0.0-rc.9</strong> (<a href={`${pinnedBlob}/benchmarks/agent-pilot/RESULTS.md`}>source commit <code>{provenance.shortCommit}</code></a>). The latest stable CLI release (<a href={provenance.latestStableRelease.releaseUrl}>v{provenance.latestStableRelease.version}</a>, <time datetime={provenance.latestStableRelease.date}>December 5, 2026</time>) has <strong>no sandbox-validated end-to-end agent runs</strong>; its published measurements are in <a href="#historical-results">Historical &amp; retrieval microbenchmarks</a>. End-to-end benchmarks for Codex CLI, OpenCode, Copilot and other agents are <a href="#agent-coverage">not yet available</a>.
+    <strong>Release-candidate vs. stable status:</strong> The December 27 end-to-end benchmark suite was recorded on <strong><time datetime={provenance.agentBenchmarkDate}>December 27, 2026</time></strong> with <strong>Claude Code {haikuMix.agentVersion}</strong> and pre-release builds <strong>TokenSave 8.0.0-rc.8 and 8.0.0-rc.9</strong> (<a href={`${pinnedBlob}/benchmarks/agent-pilot/RESULTS.md`}>source commit <code>{provenance.shortCommit}</code></a>). The latest stable CLI release (<a href={provenance.latestStableRelease.releaseUrl}>v{provenance.latestStableRelease.version}</a>, <time datetime={provenance.latestStableRelease.date}>December 5, 2026</time>) has <strong>no sandbox-validated end-to-end agent runs</strong>; its published measurements are in <a href="#historical-results">Historical &amp; retrieval microbenchmarks</a>. A follow-up <a href="#agent-go">Go caller search</a> ran on <time datetime="2026-12-28">December 28, 2026</time> with the same Claude Code version and TokenSave 8.0.0-rc.9. End-to-end benchmarks for Codex CLI, OpenCode, Copilot and other agents are <a href="#agent-coverage">not yet available</a>.
   </p>
 
   <nav class="page-toc card" aria-label="On this page">
@@ -108,6 +108,10 @@ const unused = additionalSandboxChecks.unusedOverhead;
 
     <p>
       <strong>Do not read the 25% mix reduction as a saving for all coding work.</strong> Nearly all of the saving comes from four tasks where the agent first had to locate symbols across the codebase (two caller searches and two bug fixes whose prompt did not name the files). The other four tasks showed no cost difference, and on the <code>ripgrep</code> impact task the agent produced fewer correct answers with TokenSave (10 of 20 vs. 17 of 20). Leaving out both caller searches reduces the cost difference to 15% (ratio {fmtRatio(mix.sensitivity.withoutCallerSearches.costRatio)}) and eliminates any shown saving per correct answer ({fmtRatio(mix.sensitivity.withoutCallerSearches.costPerCorrectRatio)}). Treated as a sample of arbitrary coding tasks rather than fixed tasks, the across-task geometric-mean cost ratio is <strong>{mix.sensitivity.acrossTasksRandomEffects.costRatio.mean.toFixed(2)} (95% interval {mix.sensitivity.acrossTasksRandomEffects.costRatio.low.toFixed(2)} to {mix.sensitivity.acrossTasksRandomEffects.costRatio.high.toFixed(2)})</strong>, which includes 1.00 (no saving).
+    </p>
+
+    <p>
+      A later <a href="#agent-go">caller search in Go</a> also lowered cost and produced fewer correct answers. The eight-task mix covers the December 27 Rust tasks.
     </p>
 
     <h4>Cost ratio and 95% interval by task ({haikuMix.modelLabel})</h4>
@@ -203,6 +207,26 @@ const unused = additionalSandboxChecks.unusedOverhead;
         ))}
       </table>
     </div>
+
+    <h3 id="agent-go">Later test in Go: cheaper, but fewer correct answers</h3>
+    <p class="section-meta">Tested <time datetime="2026-12-28">December 28, 2026</time> · GitHub CLI 2.108.0, Claude Code 2.1.354 with Haiku 4.5, release candidate 9 of TokenSave 8.0.0 with its rules. The agent had to find a function from a description and then name the ten functions that call it. As planned before the run, this test is reported separately from the eight tasks.</p>
+    <div class="benchmark-table-scroll" tabindex="0" role="region" aria-label="Agent benchmark results for the Go task">
+      <table class="agent-table">
+        <caption>20 trials per setup. Cost, input tokens and time are means per trial.</caption>
+        <thead><tr><th scope="col">TokenSave</th><th scope="col">Correct</th><th scope="col">Callers found</th><th scope="col">Cost</th><th scope="col">Input tokens</th><th scope="col">Time</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Without</th><td>13 of 20</td><td>193 of 200</td><td>$0.158</td><td>625,659</td><td>69 s</td></tr>
+          <tr><th scope="row">With</th><td>6 of 20</td><td>60 of 200</td><td>$0.047</td><td>139,307</td><td>27 s</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul>
+      <li><strong>Cost:</strong> 72% lower with TokenSave (cost ratio 0.28, 95% interval 0.23 to 0.35). Each trial with TokenSave is paired with one without. The ratio is the geometric mean over the 20 pairs, so it differs slightly from the means in the table. Part of this comes from stopping early at the wrong function.</li>
+      <li><strong>Correct answers:</strong> in 8 of the 20 pairs only the agent without TokenSave was right, and in 1 pair only the agent with it (exact McNemar test, p = 0.04). The 14 wrong answers with TokenSave named none of the ten functions. The 7 wrong answers without it each missed only one.</li>
+      <li><strong>Cause:</strong> in all 14 wrong trials with TokenSave, the agent asked for the callers of a similar function. In searches repeated after the run, TokenSave often listed that function first. In at least 13 of these trials, the agent also read its code and did not reject it. The search problem is reported in <a href="https://github.com/tokensave-dev/tokensave-core/issues/172">tokensave-core #172</a>.</li>
+      <li><strong>Limits:</strong> this is one question, one repository and one model. The difficulty is the similar function, so the result says little about Go in general. A check before the run had already shown that TokenSave's search does not find the right function easily from the description. Costs are Claude Code's estimates. Times leave out the index, which took 9 seconds on average, and other programs on the test computer can affect them.</li>
+    </ul>
+    <p><a href="/data/agent-trials-2026-12-28-go.csv" download>Download the raw numbers of these 40 trials (CSV)</a>, or read the <a href={`${benchRepo}/tree/0c706f77d8f7321a80e13d9bf277baf0b270111e/benchmarks/agent-pilot/results/2026-12-28-gh-clone-address-callers-rc9`}>full report with records and exact commands</a>.</p>
 
     <h3 id="sonnet-results">{sonnetSandbox.modelLabel}: two tasks, kept separate (8.0.0-rc.8, pre-release)</h3>
     <p class="section-meta">
@@ -339,7 +363,7 @@ const unused = additionalSandboxChecks.unusedOverhead;
         <h3>Mixed or unproven so far</h3>
         <ul>
           <li><strong>Compiler-strict change-impact lists:</strong> Asking which functions break after adding a struct or enum field required reading surrounding implementation details as well as callers. Agents made 11–17 TokenSave calls <em>plus</em> 10–12 native calls, yielding <strong>no cost saving</strong> (ratios 0.99 and 1.02) and a <strong>lower pass count on <code>ripgrep</code></strong> (10/20 vs. 17/20).</li>
-          <li><strong>Broad task generalization:</strong> Refactoring, code review, test authoring and non-Rust agent tasks (such as the newly added Go caller task <code>gh-clone-address-callers</code>) do not yet have completed sandbox runs.</li>
+          <li><strong>Caller discovery with similar symbols:</strong> In the <a href="#agent-go">GitHub CLI Go task</a>, estimated cost fell by <strong>72%</strong>, and correct answers fell from <strong>13/20 to 6/20</strong>. Refactoring, code review and test authoring remain untested in this suite.</li>
         </ul>
       </article>
       <article class="card">
@@ -360,7 +384,7 @@ const unused = additionalSandboxChecks.unusedOverhead;
     </p>
     <div class="benchmark-table-scroll" tabindex="0" role="region" aria-label="End-to-end benchmark coverage by coding agent">
       <table class="agent-table">
-        <caption>Current benchmark availability by coding agent as of December 27, 2026</caption>
+        <caption>Current benchmark availability by coding agent as of December 28, 2026</caption>
         <thead>
           <tr>
             <th scope="col">Coding agent</th>
@@ -373,7 +397,7 @@ const unused = additionalSandboxChecks.unusedOverhead;
           <tr>
             <th scope="row">Claude Code</th>
             <td>Supported (<code>tokensave install --agent claude</code>)</td>
-            <td><strong>Available</strong> — 12 sandbox runs (<code>2.1.354</code>, Haiku 4.5 &amp; Sonnet 5.6, <code>8.0.0-rc.8</code>/<code>rc.9</code>)</td>
+            <td><strong>Available</strong> — 12 December 27 sandbox runs and the <a href="#agent-go">December 28 Go run</a> (<code>2.1.354</code>, Haiku 4.5 &amp; Sonnet 5.6, <code>8.0.0-rc.8</code>/<code>rc.9</code>)</td>
             <td>Costs are Claude Code estimates; shell hooks were not enabled in these runs.</td>
           </tr>
           <tr>
@@ -629,7 +653,7 @@ copilot -C ~/bench/with --model "$MODEL" --allow-all-tools --deny-tool=write \
         <strong>Remaining measurement limits:</strong> Model costs are Claude Code client-side estimates rather than billed invoices; prompts, answers and generated patches are omitted from trial JSONL files to prevent leakage and protect privacy; wall-clock times reflect a single Linux workstation and can shift with background load; and agent sessions retain outbound network access to reach the model API (<a href={`${agentPilotBlob}/ISOLATION.md#what-is-left`}>residual sandbox surface</a>).
       </li>
       <li>
-        <strong>Structured provenance on this page:</strong> Every figure above is rendered directly from <code>src/data/benchmarks.json</code>, generated by <code>{provenance.syncCommand}</code> from <a href={pinnedTree}><code>tokensave-benchmarks@{provenance.shortCommit}</code></a> (<a href={`${pinnedBlob}/METHODOLOGY.md`}><code>METHODOLOGY.md</code></a>) after verifying zero known isolation leaks on every surfaced headline run.
+        <strong>Structured provenance on this page:</strong> The December 27 agent data and historical retrieval data are stored in <code>src/data/benchmarks.json</code>, generated by <code>{provenance.syncCommand}</code> from <a href={pinnedTree}><code>tokensave-benchmarks@{provenance.shortCommit}</code></a> (<a href={`${pinnedBlob}/METHODOLOGY.md`}><code>METHODOLOGY.md</code></a>) after verifying zero known isolation leaks on the December 27 headline runs. The <a href="#agent-go">December 28 Go run</a> links to its own pinned report and trial CSV.
       </li>
     </ul>
   </section>
