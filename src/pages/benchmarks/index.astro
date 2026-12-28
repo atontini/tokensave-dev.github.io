@@ -43,6 +43,7 @@ const agentTasks = [
         <p>Difference −0.3 (95% interval −1.0 to +0.4)</p>
       </div>
     </div>
+    <p><strong>A later test had a worse result:</strong> in a <a href="#agent-go">search task in Go</a>, TokenSave was cheaper, but it gave fewer correct answers. It is not part of the numbers above.</p>
     <p><strong>This is not a saving you can expect for all coding work.</strong> Most of it comes from tasks where the agent first has to find something. Four of the eight tasks show no cost difference, and with TokenSave the agent gave fewer correct answers on the ripgrep question. Two tasks ask for callers, which means every place that uses a function. Without these two, the cost is 15% lower, but no difference is shown in the cost per correct answer. Leaving out one of them, or the bug fix for lost worktree settings, is enough to make the lower cost per correct answer uncertain.</p>
     <div class="benchmark-table-scroll" tabindex="0" role="region" aria-label="Agent benchmark results per task">
     <table class="agent-table">
@@ -63,11 +64,31 @@ const agentTasks = [
     </div>
     <ul>
       <li><strong>Eight tasks are few.</strong> The intervals cover only the variation between repetitions. Seen as a sample of all possible tasks, the average cost ratio is 0.71, with an interval of 0.49 to 1.02 that includes no saving.</li>
-      <li><strong>Narrow choice:</strong> all tasks are in Rust, four are in TokenSave's own repositories, and most were chosen for other questions.</li>
+      <li><strong>Narrow choice:</strong> all eight tasks are in Rust, four are in TokenSave's own repositories, and most were chosen for other questions.</li>
       <li><strong>One agent and one model.</strong> Costs are Claude Code's estimates.</li>
       <li><strong>Times leave out the index.</strong> TokenSave first builds one, which took 1 to 4 seconds on average here. With it, the bug fix for lost worktree settings took 20% longer than without TokenSave. Other programs on the test computer can affect the times too.</li>
     </ul>
     <p><a href="/data/agent-trials-2026-12-27.csv" download>Download the raw numbers of all 312 trials (CSV)</a>. Three of the runs also tested a third setup, with an older version or without the rules. This page and the file leave it out, and the full records include it. The method and all limits are in the <a href={`${benchRepo}/blob/d2611c49c44fbc8518ef4ae6bb64479c29a26045/benchmarks/agent-pilot/AGGREGATE.md`}>report on the eight tasks</a>, and the links in the table lead to the full records and exact commands.</p>
+
+    <h3 id="agent-go">Later test in Go: cheaper, but fewer correct answers</h3>
+    <p>December 28, 2026 — GitHub CLI 2.108.0, Claude Code 2.1.354 with Haiku 4.5, release candidate 9 of TokenSave 8.0.0 with its rules. The agent had to find a function from a description and then name the ten functions that call it. As planned before the run, this test is reported separately from the eight tasks.</p>
+    <div class="benchmark-table-scroll" tabindex="0" role="region" aria-label="Agent benchmark results for the Go task">
+    <table class="agent-table">
+      <caption>20 trials per setup. Cost, input tokens and time are means per trial.</caption>
+      <thead><tr><th scope="col">TokenSave</th><th scope="col">Correct</th><th scope="col">Callers found</th><th scope="col">Cost</th><th scope="col">Input tokens</th><th scope="col">Time</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Without</th><td>13 of 20</td><td>193 of 200</td><td>$0.158</td><td>625,659</td><td>69 s</td></tr>
+        <tr><th scope="row">With</th><td>6 of 20</td><td>60 of 200</td><td>$0.047</td><td>139,307</td><td>27 s</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <ul>
+      <li><strong>Cost:</strong> 72% lower with TokenSave (cost ratio 0.28, 95% interval 0.23 to 0.35). Each trial with TokenSave is paired with one without. The ratio is the geometric mean over the 20 pairs, so it differs slightly from the means in the table. Part of this comes from stopping early at the wrong function.</li>
+      <li><strong>Correct answers:</strong> in 8 of the 20 pairs only the agent without TokenSave was right, and in 1 pair only the agent with it (exact McNemar test, p = 0.04). The 14 wrong answers with TokenSave named none of the ten functions. The 7 wrong answers without it each missed only one.</li>
+      <li><strong>Cause:</strong> in all 14 wrong trials with TokenSave, the agent asked for the callers of a similar function. In searches repeated after the run, TokenSave often listed that function first. In at least 13 of these trials, the agent also read its code and did not reject it. The search problem is reported in <a href="https://github.com/tokensave-dev/tokensave-core/issues/172">tokensave-core #172</a>.</li>
+      <li><strong>Limits:</strong> this is one question, one repository and one model. The difficulty is the similar function, so the result says little about Go in general. A check before the run had already shown that TokenSave's search does not find the right function easily from the description. Costs are Claude Code's estimates. Times leave out the index, which took 9 seconds on average, and other programs on the test computer can affect them.</li>
+    </ul>
+    <p><a href="/data/agent-trials-2026-12-28-go.csv" download>Download the raw numbers of these 40 trials (CSV)</a>, or read the <a href={`${benchRepo}/tree/0c706f77d8f7321a80e13d9bf277baf0b270111e/benchmarks/agent-pilot/results/2026-12-28-gh-clone-address-callers-rc9`}>full report with records and exact commands</a>.</p>
   </section>
 
   <section class="card" aria-labelledby="historical-results">
