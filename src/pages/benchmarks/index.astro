@@ -53,7 +53,7 @@ const unused = additionalSandboxChecks.unusedOverhead;
   </div>
 
   <p class="provenance-strip">
-    <strong>Release-candidate vs. stable status:</strong> The December 27 end-to-end benchmark suite was recorded on <strong><time datetime={provenance.agentBenchmarkDate}>December 27, 2026</time></strong> with <strong>Claude Code {haikuMix.agentVersion}</strong> and pre-release builds <strong>TokenSave 8.0.0-rc.8 and 8.0.0-rc.9</strong> (<a href={`${pinnedBlob}/benchmarks/agent-pilot/RESULTS.md`}>source commit <code>{provenance.shortCommit}</code></a>). The latest stable CLI release (<a href={provenance.latestStableRelease.releaseUrl}>v{provenance.latestStableRelease.version}</a>, <time datetime={provenance.latestStableRelease.date}>December 5, 2026</time>) has <strong>no sandbox-validated end-to-end agent runs</strong>; its published measurements are in <a href="#historical-results">Historical &amp; retrieval microbenchmarks</a>. A follow-up <a href="#agent-go">Go caller search</a> ran twice on <time datetime="2026-12-28">December 28, 2026</time> with the same Claude Code version and TokenSave 8.0.0-rc.9. End-to-end benchmarks for Codex CLI, OpenCode, Copilot and other agents are <a href="#agent-coverage">not yet available</a>.
+    <strong>Release-candidate vs. stable status:</strong> The December 27 end-to-end benchmark suite was recorded on <strong><time datetime={provenance.agentBenchmarkDate}>December 27, 2026</time></strong> with <strong>Claude Code {haikuMix.agentVersion}</strong> and pre-release builds <strong>TokenSave 8.0.0-rc.8 and 8.0.0-rc.9</strong> (<a href={`${pinnedBlob}/benchmarks/agent-pilot/RESULTS.md`}>source commit <code>{provenance.shortCommit}</code></a>). The latest stable CLI release (<a href={provenance.latestStableRelease.releaseUrl}>v{provenance.latestStableRelease.version}</a>, <time datetime={provenance.latestStableRelease.date}>December 5, 2026</time>) has <strong>no sandbox-validated end-to-end agent runs</strong>; its published measurements are in <a href="#historical-results">Historical &amp; retrieval microbenchmarks</a>. A follow-up <a href="#agent-go">Go caller search</a> ran twice on <time datetime="2026-12-28">December 28, 2026</time> with the same Claude Code version and TokenSave 8.0.0-rc.9, and so did a <a href="#agent-refactoring">refactoring task</a>. End-to-end benchmarks for Codex CLI, OpenCode, Copilot and other agents are <a href="#agent-coverage">not yet available</a>.
   </p>
 
   <nav class="page-toc card" aria-label="On this page">
@@ -111,7 +111,7 @@ const unused = additionalSandboxChecks.unusedOverhead;
     </p>
 
     <p>
-      A later <a href="#agent-go">caller search in Go</a> lowered cost in both of its runs. It produced fewer correct answers in the first run, and the larger second run did not confirm that. The eight-task mix covers the December 27 Rust tasks.
+      A later <a href="#agent-go">caller search in Go</a> lowered cost in both of its runs. It produced fewer correct answers in the first run, and the larger second run did not confirm that. A <a href="#agent-refactoring">refactoring in Rust</a> showed no cost difference. The eight-task mix covers the December 27 Rust tasks.
     </p>
 
     <h4>Cost ratio and 95% interval by task ({haikuMix.modelLabel})</h4>
@@ -236,6 +236,27 @@ const unused = additionalSandboxChecks.unusedOverhead;
       <li><strong>Limits:</strong> this is one question, one repository and one model. The difficulty is the similar function, so the result says little about Go in general. A check before the first run had already shown that TokenSave's search does not find the right function easily from the description. Costs are Claude Code's estimates. Times leave out the index, which took 9 seconds on average, and other programs on the test computer can affect them.</li>
     </ul>
     <p>Raw numbers: <a href="/data/agent-trials-2026-12-28-go.csv" download>first run, 40 trials (CSV)</a> and <a href="/data/agent-trials-2026-12-28-go-second-run.csv" download>second run, 90 trials with the test build (CSV)</a>. Full reports with records and exact commands: <a href={`${benchRepo}/tree/0c706f77d8f7321a80e13d9bf277baf0b270111e/benchmarks/agent-pilot/results/2026-12-28-gh-clone-address-callers-rc9`}>first run</a> and <a href={`${benchRepo}/tree/4ce24b201b0980b8e99030976a03e334f71f48b0/benchmarks/agent-pilot/results/2026-12-28-gh-clone-address-callers-core-15a4b6d`}>second run</a>.</p>
+
+    <h3 id="agent-refactoring">Refactoring in Rust: no cost difference</h3>
+    <p class="section-meta">Tested <time datetime="2026-12-28">December 28, 2026</time> · Helix text editor, Claude Code 2.1.354 with Haiku 4.5, release candidate 9 of TokenSave 8.0.0 with its rules. The agent had to remove an argument from ten functions in five files without changing what the editor does. It could not compile the code. As planned before the run, this test is reported separately from the eight tasks.</p>
+    <div class="benchmark-table-scroll" tabindex="0" role="region" aria-label="Agent benchmark results for the refactoring task">
+      <table class="agent-table">
+        <caption>20 trials per setup. Cost, input tokens and time are means per trial.</caption>
+        <thead><tr><th scope="col">TokenSave</th><th scope="col">Correct</th><th scope="col">Cost</th><th scope="col">Input tokens</th><th scope="col">Time</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Without</th><td>17 of 20</td><td>$0.322</td><td>1,443,904</td><td>155 s</td></tr>
+          <tr><th scope="row">With</th><td>14 of 20</td><td>$0.327</td><td>1,525,000</td><td>154 s</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul>
+      <li><strong>Cost:</strong> no difference is shown (cost ratio 1.01, 95% interval 0.90 to 1.12). The ratio is the geometric mean over the 20 pairs.</li>
+      <li><strong>Correct solutions:</strong> in 6 pairs only the agent without TokenSave was right, and in 3 only the agent with it (exact McNemar test, p = 0.51). This is not a clear difference, but 20 pairs cannot rule out a real disadvantage of TokenSave.</li>
+      <li><strong>How it was used:</strong> the agents called TokenSave 77 times in 20 trials, always before their first edit, and afterwards read and searched almost as much as without it. None of them asked for callers, so this test does not show whether the call graph would help with a refactoring.</li>
+      <li><strong>Limits:</strong> this is one refactoring, one repository and one model. Tests that the agent could not see decided whether a solution was correct. Costs are Claude Code's estimates. Times leave out the index, which took 4 seconds on average, and other programs on the test computer can affect them.</li>
+      <li><strong>Stopped first attempt:</strong> the account's usage limit ended a first run after 8 of 40 trials. As planned, it was repeated once in full. The stopped run is published but not counted here.</li>
+    </ul>
+    <p><a href="/data/agent-trials-2026-12-28-refactoring.csv" download>Download the raw numbers of these 40 trials (CSV)</a>, or read the <a href={`${benchRepo}/tree/51e3a559aa49f40755b5fdf70a8dcc8c2e4ef9d0/benchmarks/agent-pilot/results/2026-12-28-helix-terminal-config-rc9`}>full report with records and exact commands</a>.</p>
 
     <h3 id="sonnet-results">{sonnetSandbox.modelLabel}: two tasks, kept separate (8.0.0-rc.8, pre-release)</h3>
     <p class="section-meta">
@@ -372,7 +393,8 @@ const unused = additionalSandboxChecks.unusedOverhead;
         <h3>Mixed or unproven so far</h3>
         <ul>
           <li><strong>Compiler-strict change-impact lists:</strong> Asking which functions break after adding a struct or enum field required reading surrounding implementation details as well as callers. Agents made 11–17 TokenSave calls <em>plus</em> 10–12 native calls, yielding <strong>no cost saving</strong> (ratios 0.99 and 1.02) and a <strong>lower pass count on <code>ripgrep</code></strong> (10/20 vs. 17/20).</li>
-          <li><strong>Caller discovery with similar symbols:</strong> In the <a href="#agent-go">GitHub CLI Go task</a>, estimated cost fell by <strong>72%</strong> and <strong>59%</strong> in two runs. Correct answers were <strong>6/20 instead of 13/20</strong> in the first and <strong>14/30 instead of 16/30</strong> in the second, which does not confirm the first difference. Refactoring, code review and test authoring remain untested in this suite.</li>
+          <li><strong>Caller discovery with similar symbols:</strong> In the <a href="#agent-go">GitHub CLI Go task</a>, estimated cost fell by <strong>72%</strong> and <strong>59%</strong> in two runs. Correct answers were <strong>6/20 instead of 13/20</strong> in the first and <strong>14/30 instead of 16/30</strong> in the second, which does not confirm the first difference. Code review and test authoring remain untested in this suite.</li>
+          <li><strong>Refactoring:</strong> One <a href="#agent-refactoring">refactoring in Helix</a> showed no cost difference (ratio 1.01, 95% interval 0.90 to 1.12). Correct solutions were <strong>14/20 instead of 17/20</strong>, which is not a clear difference.</li>
         </ul>
       </article>
       <article class="card">
@@ -406,7 +428,7 @@ const unused = additionalSandboxChecks.unusedOverhead;
           <tr>
             <th scope="row">Claude Code</th>
             <td>Supported (<code>tokensave install --agent claude</code>)</td>
-            <td><strong>Available</strong> — 12 December 27 sandbox runs and two <a href="#agent-go">December 28 Go runs</a> (<code>2.1.354</code>, Haiku 4.5 &amp; Sonnet 5.6, <code>8.0.0-rc.8</code>/<code>rc.9</code>)</td>
+            <td><strong>Available</strong> — 12 December 27 sandbox runs, two <a href="#agent-go">December 28 Go runs</a> and one <a href="#agent-refactoring">refactoring run</a> (<code>2.1.354</code>, Haiku 4.5 &amp; Sonnet 5.6, <code>8.0.0-rc.8</code>/<code>rc.9</code>)</td>
             <td>Costs are Claude Code estimates; shell hooks were not enabled in these runs.</td>
           </tr>
           <tr>
@@ -662,7 +684,7 @@ copilot -C ~/bench/with --model "$MODEL" --allow-all-tools --deny-tool=write \
         <strong>Remaining measurement limits:</strong> Model costs are Claude Code client-side estimates rather than billed invoices; prompts, answers and generated patches are omitted from trial JSONL files to prevent leakage and protect privacy; wall-clock times reflect a single Linux workstation and can shift with background load; and agent sessions retain outbound network access to reach the model API (<a href={`${agentPilotBlob}/ISOLATION.md#what-is-left`}>residual sandbox surface</a>).
       </li>
       <li>
-        <strong>Structured provenance on this page:</strong> The December 27 agent data and historical retrieval data are stored in <code>src/data/benchmarks.json</code>, generated by <code>{provenance.syncCommand}</code> from <a href={pinnedTree}><code>tokensave-benchmarks@{provenance.shortCommit}</code></a> (<a href={`${pinnedBlob}/METHODOLOGY.md`}><code>METHODOLOGY.md</code></a>) after verifying zero known isolation leaks on the December 27 headline runs. The two <a href="#agent-go">December 28 Go runs</a> link to their own pinned reports and trial CSVs.
+        <strong>Structured provenance on this page:</strong> The December 27 agent data and historical retrieval data are stored in <code>src/data/benchmarks.json</code>, generated by <code>{provenance.syncCommand}</code> from <a href={pinnedTree}><code>tokensave-benchmarks@{provenance.shortCommit}</code></a> (<a href={`${pinnedBlob}/METHODOLOGY.md`}><code>METHODOLOGY.md</code></a>) after verifying zero known isolation leaks on the December 27 headline runs. The two <a href="#agent-go">December 28 Go runs</a> and the <a href="#agent-refactoring">refactoring run</a> link to their own pinned reports and trial CSVs.
       </li>
     </ul>
   </section>
