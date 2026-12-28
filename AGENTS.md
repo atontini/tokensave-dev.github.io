@@ -49,6 +49,10 @@ This site targets WCAG 2.2 AA (see `ACCESSIBILITY.md`). Before opening a pull re
 - [ ] Motion is disabled under `prefers-reduced-motion`. Async updates (counter, copy feedback, errors) use a polite live region.
 - [ ] `npm run build && npm run test:a11y` passes. Never silence axe rules or lower the Lighthouse threshold to pass CI; document justified exceptions in `ACCESSIBILITY.md`.
 
+## Page index
+
+Every page index (“On this page”) must be at the top of its page: after the `h1` and its short introduction, and before the first content section. This also applies to blog posts. When you add an overview, a summary or another section, put it below the index.
+
 ## Theme toggle
 
 tokensave.dev (`tokensave-dev.github.io` repository) and docs.tokensave.dev (`tokensave-docs` repository) share one theme toggle. Keep its behaviour, look and colours identical on both sites:
