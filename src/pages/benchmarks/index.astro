@@ -56,18 +56,6 @@ const unused = additionalSandboxChecks.unusedOverhead;
     <strong>Release-candidate vs. stable status:</strong> The December 27 end-to-end benchmark suite was recorded on <strong><time datetime={provenance.agentBenchmarkDate}>December 27, 2026</time></strong> with <strong>Claude Code {haikuMix.agentVersion}</strong> and pre-release builds <strong>TokenSave 8.0.0-rc.8 and 8.0.0-rc.9</strong> (<a href={`${pinnedBlob}/benchmarks/agent-pilot/RESULTS.md`}>source commit <code>{provenance.shortCommit}</code></a>). The latest stable CLI release (<a href={provenance.latestStableRelease.releaseUrl}>v{provenance.latestStableRelease.version}</a>, <time datetime={provenance.latestStableRelease.date}>December 5, 2026</time>) has <strong>no sandbox-validated end-to-end agent runs</strong>; its published measurements are in <a href="#historical-results">Historical &amp; retrieval microbenchmarks</a>. A follow-up <a href="#agent-go">Go caller search</a> ran twice on <time datetime="2026-12-28">December 28, 2026</time> with the same Claude Code version and TokenSave 8.0.0-rc.9. A <a href="#agent-refactoring">refactoring task</a> ran once on the same day with the same versions. End-to-end benchmarks for Codex CLI, OpenCode, Copilot and other agents are <a href="#agent-coverage">not yet available</a>.
   </p>
 
-  <section class="card" aria-labelledby="at-a-glance">
-    <h2 id="at-a-glance">At a glance</h2>
-    <ul>
-      <li><strong>Where TokenSave lowered the cost:</strong> finding every caller of a function, by 37% to 72% in all tested tasks. With Haiku 4.5, two bug fixes whose report did not name the affected files also cost 25% and 38% less, but the 25% is uncertain. The other one was <a href={`${benchRepo}/tree/4bb997bd0a539374c77517c25383e337075b5997/benchmarks/agent-pilot/results/2026-12-28-worktree-config-sonnet-rc9`}>repeated with Sonnet 5.6</a> and showed no cost difference (ratio 0.93, 95% interval 0.82 to 1.06).</li>
-      <li><strong>Where no cost difference is shown:</strong> listing everything that a change affects, <a href="#agent-refactoring">one refactoring</a>, and, with Haiku 4.5, small changes in code that is easy to find.</li>
-      <li><strong>Where it can go wrong:</strong> if two functions are similar, the agent may follow the wrong one. In the <a href="#agent-go">Go test</a>, 6 of 20 answers were correct with TokenSave and 13 of 20 without. A larger second run gave 14 and 16 of 30, which does not confirm the difference. In one task about the effects of a change, 10 of 20 answers were correct with TokenSave and 17 of 20 without, which is a warning and not a confirmed difference. One small feature cost 14% more with Sonnet 5.6.</li>
-      <li><strong>Correct answers:</strong> over the <a href="#haiku-mix">eight tasks with Haiku 4.5</a>, no difference is shown. In one <a href="#overhead-and-releases">caller search in TokenSave Core</a>, 20 of 20 answers were correct with TokenSave and 7 of 20 without. A repeat with the next release candidate gave 18 and 14 of 20, which is not a clear difference.</li>
-      <li><strong>Time:</strong> with the index build included, the eight tasks with Haiku 4.5 took 528 instead of 570 seconds in total. Caller searches were faster, while one bug fix took 20% longer and the small feature with Sonnet 5.6 took 24% longer.</li>
-    </ul>
-    <p>All of this was measured with Claude Code and release candidates of TokenSave 8.0.0. The details and limits follow below. For your own work, see <a href="#when-it-helps">where TokenSave helps and where native tools are enough</a>.</p>
-  </section>
-
   <nav class="page-toc card" aria-label="On this page">
     <h2>On this page</h2>
     <ul>
@@ -80,6 +68,18 @@ const unused = additionalSandboxChecks.unusedOverhead;
       <li><a href="#methodology">Methodology, provenance, and how results are maintained</a></li>
     </ul>
   </nav>
+
+  <section class="card" aria-labelledby="at-a-glance">
+    <h2 id="at-a-glance">At a glance</h2>
+    <ul>
+      <li><strong>Where TokenSave lowered the cost:</strong> finding every caller of a function, by 37% to 72% in all tested tasks. With Haiku 4.5, two bug fixes whose report did not name the affected files also cost 25% and 38% less, but the 25% is uncertain. The other one was <a href={`${benchRepo}/tree/4bb997bd0a539374c77517c25383e337075b5997/benchmarks/agent-pilot/results/2026-12-28-worktree-config-sonnet-rc9`}>repeated with Sonnet 5.6</a> and showed no cost difference (ratio 0.93, 95% interval 0.82 to 1.06).</li>
+      <li><strong>Where no cost difference is shown:</strong> listing everything that a change affects, <a href="#agent-refactoring">one refactoring</a>, and, with Haiku 4.5, small changes in code that is easy to find.</li>
+      <li><strong>Where it can go wrong:</strong> if two functions are similar, the agent may follow the wrong one. In the <a href="#agent-go">Go test</a>, 6 of 20 answers were correct with TokenSave and 13 of 20 without. A larger second run gave 14 and 16 of 30, which does not confirm the difference. In one task about the effects of a change, 10 of 20 answers were correct with TokenSave and 17 of 20 without, which is a warning and not a confirmed difference. One small feature cost 14% more with Sonnet 5.6.</li>
+      <li><strong>Correct answers:</strong> over the <a href="#haiku-mix">eight tasks with Haiku 4.5</a>, no difference is shown. In one <a href="#overhead-and-releases">caller search in TokenSave Core</a>, 20 of 20 answers were correct with TokenSave and 7 of 20 without. A repeat with the next release candidate gave 18 and 14 of 20, which is not a clear difference.</li>
+      <li><strong>Time:</strong> with the index build included, the eight tasks with Haiku 4.5 took 528 instead of 570 seconds in total. Caller searches were faster, while one bug fix took 20% longer and the small feature with Sonnet 5.6 took 24% longer.</li>
+    </ul>
+    <p>All of this was measured with Claude Code and release candidates of TokenSave 8.0.0. The details and limits follow below. For your own work, see <a href="#when-it-helps">where TokenSave helps and where native tools are enough</a>.</p>
+  </section>
 
   <section class="card" aria-labelledby="agent-results">
     <h2 id="agent-results">End-to-end coding-agent benchmarks</h2>
