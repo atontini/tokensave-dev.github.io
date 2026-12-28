@@ -52,10 +52,6 @@ const unused = additionalSandboxChecks.unusedOverhead;
     <a class="button secondary" href={`${agentPilotBlob}/RESULTS.md`}>All validated run records</a>
   </div>
 
-  <p class="provenance-strip">
-    <strong>Release-candidate vs. stable status:</strong> The December 27 end-to-end benchmark suite was recorded on <strong><time datetime={provenance.agentBenchmarkDate}>December 27, 2026</time></strong> with <strong>Claude Code {haikuMix.agentVersion}</strong> and pre-release builds <strong>TokenSave 8.0.0-rc.8 and 8.0.0-rc.9</strong> (<a href={`${pinnedBlob}/benchmarks/agent-pilot/RESULTS.md`}>source commit <code>{provenance.shortCommit}</code></a>). The latest stable CLI release (<a href={provenance.latestStableRelease.releaseUrl}>v{provenance.latestStableRelease.version}</a>, <time datetime={provenance.latestStableRelease.date}>December 5, 2026</time>) has <strong>no sandbox-validated end-to-end agent runs</strong>; its published measurements are in <a href="#historical-results">Historical &amp; retrieval microbenchmarks</a>. A follow-up <a href="#agent-go">Go caller search</a> ran twice on <time datetime="2026-12-28">December 28, 2026</time> with the same Claude Code version and TokenSave 8.0.0-rc.9. A <a href="#agent-refactoring">refactoring task</a> ran once on the same day with the same versions. End-to-end benchmarks for Codex CLI, OpenCode, Copilot and other agents are <a href="#agent-coverage">not yet available</a>.
-  </p>
-
   <nav class="page-toc card" aria-label="On this page">
     <h2>On this page</h2>
     <ul>
@@ -68,6 +64,10 @@ const unused = additionalSandboxChecks.unusedOverhead;
       <li><a href="#methodology">Methodology, provenance, and how results are maintained</a></li>
     </ul>
   </nav>
+
+  <p class="provenance-strip">
+    <strong>Release-candidate vs. stable status:</strong> The December 27 end-to-end benchmark suite was recorded on <strong><time datetime={provenance.agentBenchmarkDate}>December 27, 2026</time></strong> with <strong>Claude Code {haikuMix.agentVersion}</strong> and pre-release builds <strong>TokenSave 8.0.0-rc.8 and 8.0.0-rc.9</strong> (<a href={`${pinnedBlob}/benchmarks/agent-pilot/RESULTS.md`}>source commit <code>{provenance.shortCommit}</code></a>). The latest stable CLI release (<a href={provenance.latestStableRelease.releaseUrl}>v{provenance.latestStableRelease.version}</a>, <time datetime={provenance.latestStableRelease.date}>December 5, 2026</time>) has <strong>no sandbox-validated end-to-end agent runs</strong>; its published measurements are in <a href="#historical-results">Historical &amp; retrieval microbenchmarks</a>. A follow-up <a href="#agent-go">Go caller search</a> ran twice on <time datetime="2026-12-28">December 28, 2026</time> with the same Claude Code version and TokenSave 8.0.0-rc.9. A <a href="#agent-refactoring">refactoring task</a> ran once on the same day with the same versions. End-to-end benchmarks for Codex CLI, OpenCode, Copilot and other agents are <a href="#agent-coverage">not yet available</a>.
+  </p>
 
   <section class="card" aria-labelledby="at-a-glance">
     <h2 id="at-a-glance">At a glance</h2>
