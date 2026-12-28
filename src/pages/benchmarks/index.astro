@@ -1,86 +1,224 @@
 ---
 import SiteLayout from "../../layouts/SiteLayout.astro";
+import benchmarks from "../../data/benchmarks.json";
 
-const benchRepo = "https://github.com/tokensave-dev/tokensave-benchmarks";
-const agentRuns = `${benchRepo}/tree/d2611c49c44fbc8518ef4ae6bb64479c29a26045/benchmarks/agent-pilot`;
+const {
+  provenance,
+  haikuMix,
+  sonnetSandbox,
+  additionalSandboxChecks,
+  historicalRetrieval,
+} = benchmarks;
 
-// Means per trial, calculated from public/data/agent-trials-2026-12-27.csv. The ratios come from each run's report.
-const agentTasks = [
-  { name: "Find callers in TokenSave Core", run: "2026-12-27-source-reader-rc9", version: "rc.9", ratio: "0.31 (0.25 to 0.40)", without: { correct: "14 of 20", cost: "$0.173", tokens: "660,995", seconds: "68 s" }, with: { correct: "18 of 20", cost: "$0.060", tokens: "161,882", seconds: "31 s" } },
-  { name: "Find callers in Helix", run: "2026-12-27-helix-rc9", version: "rc.9", ratio: "0.46 (0.40 to 0.53)", without: { correct: "19 of 20", cost: "$0.091", tokens: "285,113", seconds: "41 s" }, with: { correct: "19 of 20", cost: "$0.042", tokens: "93,381", seconds: "20 s" } },
-  { name: "Fix a bug in TokenSave Core: lost worktree settings", run: "2026-12-27-worktree-config-rc9", version: "rc.9", ratio: "0.62 (0.53 to 0.73)", without: { correct: "20 of 20", cost: "$0.227", tokens: "788,449", seconds: "55 s" }, with: { correct: "20 of 20", cost: "$0.141", tokens: "540,153", seconds: "62 s" } },
-  { name: "Fix a bug in two files of TokenSave Core", run: "2026-12-27-undecided-calls-isolated-rc8", version: "rc.8", ratio: "0.75 (0.58 to 0.97)", without: { correct: "10 of 16", cost: "$0.283", tokens: "1,152,267", seconds: "104 s" }, with: { correct: "9 of 16", cost: "$0.211", tokens: "924,900", seconds: "92 s" } },
-  { name: "Add a feature to Helix", run: "2026-12-27-helix-short-hex-isolated-rc8", version: "rc.8", ratio: "0.95 (0.77 to 1.16)", without: { correct: "5 of 20", cost: "$0.162", tokens: "389,940", seconds: "89 s" }, with: { correct: "3 of 20", cost: "$0.157", tokens: "531,933", seconds: "89 s" } },
-  { name: "Find what a change breaks in Helix", run: "2026-12-27-helix-field-impact-rc9", version: "rc.9", ratio: "0.99 (0.83 to 1.18)", without: { correct: "8 of 20", cost: "$0.188", tokens: "680,454", seconds: "89 s" }, with: { correct: "9 of 20", cost: "$0.188", tokens: "741,524", seconds: "90 s" } },
-  { name: "Fix a bug in the benchmark tool, place named", run: "2026-12-27-connected-unused-rc9", version: "rc.9", ratio: "0.99 (0.83 to 1.19)", without: { correct: "5 of 20", cost: "$0.054", tokens: "47,395", seconds: "41 s" }, with: { correct: "4 of 20", cost: "$0.054", tokens: "64,073", seconds: "37 s" } },
-  { name: "Find what a change breaks in ripgrep", run: "2026-12-27-ripgrep-impact-rc9", version: "rc.9", ratio: "1.02 (0.88 to 1.18)", without: { correct: "17 of 20", cost: "$0.145", tokens: "493,997", seconds: "83 s" }, with: { correct: "10 of 20", cost: "$0.144", tokens: "523,304", seconds: "83 s" } },
-];
+const benchRepo = provenance.benchmarkRepo;
+const pinnedTree = `${benchRepo}/tree/${provenance.sourceCommit}`;
+const pinnedBlob = `${benchRepo}/blob/${provenance.sourceCommit}`;
+const agentPilotTree = `${pinnedTree}/benchmarks/agent-pilot`;
+const agentPilotBlob = `${pinnedBlob}/benchmarks/agent-pilot`;
+
+const intFmt = new Intl.NumberFormat("en-US");
+const usd3 = (n: number) => `$${n.toFixed(3)}`;
+const usd2 = (n: number) => `$${n.toFixed(2)}`;
+const fmtNum = (n: number) => intFmt.format(n);
+const fmtRatio = (r: { mean: number; low: number; high: number } | null) =>
+  r ? `${r.mean.toFixed(2)} (${r.low.toFixed(2)} to ${r.high.toFixed(2)})` : "n/a (too few dual-pass pairs)";
+const fmtP = (p: number) => (p < 0.001 ? "< 0.001" : p.toFixed(3));
+
+// Scale cost-ratio intervals onto [0, 1.5] for the visual interval plot.
+const CHART_MAX = 1.5;
+const pctPos = (value: number) =>
+  `${Math.max(0, Math.min(100, (value / CHART_MAX) * 100)).toFixed(2)}%`;
+const pctSpan = (low: number, high: number) => {
+  const clampedLow = Math.max(0, Math.min(CHART_MAX, low));
+  const clampedHigh = Math.max(clampedLow, Math.min(CHART_MAX, high));
+  return `${(((clampedHigh - clampedLow) / CHART_MAX) * 100).toFixed(2)}%`;
+};
+
+const mix = haikuMix.summary;
+const unused = additionalSandboxChecks.unusedOverhead;
 ---
-<SiteLayout title="Benchmarks | TokenSave" description="Published TokenSave agent and retrieval benchmark results, raw data, methodology and reproduction instructions.">
+<SiteLayout
+  title="Benchmarks | TokenSave"
+  description="Validated end-to-end coding-agent benchmarks, task-level costs and limitations, quickstart commands, historical retrieval data and reproducibility records for TokenSave."
+>
   <h1>Benchmarks</h1>
-  <p>Performance and token-saving results depend on repository, agent, model, task and configuration. We do not present a single number as a universal guarantee.</p>
+  <p class="lead">
+    Does TokenSave improve a real coding-agent workflow without hurting correctness? It depends on the task, repository, agent, model and setup. We publish wins, inconclusive runs and regressions side by side, and we do not claim a universal token or cost saving.
+  </p>
+
+  <div class="cta-row">
+    <a class="button" href="https://docs.tokensave.dev/getting-started/installation/">Install &amp; quickstart</a>
+    <a class="button secondary" href="#try-locally">Benchmark your own repo</a>
+    <a class="button secondary" href={`${agentPilotBlob}/RESULTS.md`}>All validated run records</a>
+  </div>
+
+  <p class="provenance-strip">
+    <strong>Release-candidate vs. stable status:</strong> The December 27 end-to-end benchmark suite was recorded on <strong><time datetime={provenance.agentBenchmarkDate}>December 27, 2026</time></strong> with <strong>Claude Code {haikuMix.agentVersion}</strong> and pre-release builds <strong>TokenSave 8.0.0-rc.8 and 8.0.0-rc.9</strong> (<a href={`${pinnedBlob}/benchmarks/agent-pilot/RESULTS.md`}>source commit <code>{provenance.shortCommit}</code></a>). The latest stable CLI release (<a href={provenance.latestStableRelease.releaseUrl}>v{provenance.latestStableRelease.version}</a>, <time datetime={provenance.latestStableRelease.date}>December 5, 2026</time>) has <strong>no sandbox-validated end-to-end agent runs</strong>; its published measurements are in <a href="#historical-results">Historical &amp; retrieval microbenchmarks</a>. A follow-up <a href="#agent-go">Go caller search</a> ran on <time datetime="2026-12-28">December 28, 2026</time> with the same Claude Code version and TokenSave 8.0.0-rc.9. End-to-end benchmarks for Codex CLI, OpenCode, Copilot and other agents are <a href="#agent-coverage">not yet available</a>.
+  </p>
+
+  <nav class="page-toc card" aria-label="On this page">
+    <h2>On this page</h2>
+    <ul>
+      <li><a href="#agent-results">End-to-end coding-agent benchmarks (Claude Code, 8.0.0-rc)</a></li>
+      <li><a href="#when-it-helps">Where TokenSave helps — and where native tools are enough</a></li>
+      <li><a href="#agent-coverage">Agent coverage: Claude Code, Codex, and other agents</a></li>
+      <li><a href="#try-locally">Try TokenSave and benchmark your own repository</a></li>
+      <li><a href="#historical-results">Historical benchmarks, retrieval microbenchmarks, and user reports</a></li>
+      <li><a href="#methodology">Methodology, provenance, and how results are maintained</a></li>
+    </ul>
+  </nav>
+
   <section class="card" aria-labelledby="agent-results">
-    <h2 id="agent-results">Full agent sessions: eight coding tasks</h2>
-    <p>December 27, 2026 — Claude Code 2.1.354 with Haiku 4.5, release candidates 8 and 9 of TokenSave 8.0.0. Each task ran 16 or 20 times without TokenSave and as often with TokenSave and its rules, which are short instructions that it installs for the agent. All trials ran in a sandbox, and a program checked every answer.</p>
+    <h2 id="agent-results">End-to-end coding-agent benchmarks</h2>
+    <p>
+      Each paired repetition runs a complete coding task from a fresh checkout at a pinned commit: once <strong>without TokenSave</strong> (native <code>Glob</code>, <code>Grep</code>, <code>Read</code> and editing tools only) and once <strong>with TokenSave</strong> (nine read-only MCP graph tools plus the rules installed by <code>tokensave install --agent claude</code>, without shell hooks). Sessions and Cargo test graders run inside a <a href={`${agentPilotBlob}/ISOLATION.md`}>Bubblewrap and Landlock sandbox</a> with no known path to held-out tests or other projects, and deterministic programs grade every answer. Models are reported separately and never pooled.
+    </p>
+
+    <h3 id="haiku-mix">{haikuMix.modelLabel}: eight-task mix (8.0.0-rc.8 and rc.9, pre-release)</h3>
+    <p class="section-meta">
+      Tested <time datetime={haikuMix.date}>December 27, 2026</time> · {haikuMix.agent} {haikuMix.agentVersion} · <code>{haikuMix.modelId}</code> · {haikuMix.totalPairs} paired repetitions ({haikuMix.totalTrials} trials) · <a href={`${agentPilotBlob}/AGGREGATE.md`}>Eight-task mix report</a>
+    </p>
+
     <div class="result-highlights">
       <div class="result-highlight">
-        <h3>Cost of running each task once</h3>
-        <p class="result-number">25% lower</p>
-        <p>Without: <strong>$1.32</strong><br />With: <strong>$1.00</strong></p>
-        <p>Cost ratio 0.75 (95% interval 0.70 to 0.81)</p>
+        <h4>Cost of running each task once</h4>
+        <p class="result-number">{mix.costSavingPct}% lower</p>
+        <p>Without: <strong>{usd2(mix.onePassCostWithoutUsd)}</strong> · With: <strong>{usd2(mix.onePassCostWithUsd)}</strong></p>
+        <p class="muted-note">Cost ratio {fmtRatio(mix.costRatio)}</p>
       </div>
       <div class="result-highlight">
-        <h3>Cost per correct answer</h3>
-        <p class="result-number">20% lower</p>
-        <p>Without: <strong>$0.26</strong><br />With: <strong>$0.21</strong></p>
-        <p>Cost ratio 0.80 (95% interval 0.68 to 0.96). Without one of three tasks, no saving is shown.</p>
+        <h4>Cost per correct answer</h4>
+        <p class="result-number">{mix.costPerCorrectSavingPct}% lower</p>
+        <p>Without: <strong>{usd2(mix.costPerCorrectWithoutUsd)}</strong> · With: <strong>{usd2(mix.costPerCorrectWithUsd)}</strong></p>
+        <p class="muted-note">Ratio {fmtRatio(mix.costPerCorrectRatio)}. Fragile: without caller searches it is {fmtRatio(mix.sensitivity.withoutCallerSearches.costPerCorrectRatio)}.</p>
       </div>
       <div class="result-highlight">
-        <h3>Correct answers</h3>
+        <h4>Task correctness</h4>
         <p class="result-number">No difference shown</p>
-        <p>Without: <strong>5.0 of 8</strong><br />With: <strong>4.7 of 8</strong></p>
-        <p>Expected when each task runs once. In all trials: 98 of 156 without, 92 of 156 with.</p>
-        <p>Difference −0.3 (95% interval −1.0 to +0.4)</p>
+        <p>Without: <strong>{mix.expectedCorrectWithout.toFixed(1)} of {haikuMix.taskCount}</strong> · With: <strong>{mix.expectedCorrectWith.toFixed(1)} of {haikuMix.taskCount}</strong></p>
+        <p class="muted-note">Diff {mix.expectedCorrectDiff.mean} (95% CI {mix.expectedCorrectDiff.low.toFixed(1)} to +{mix.expectedCorrectDiff.high.toFixed(1)}; {mix.totalPassedWithout}/{haikuMix.totalPairs} vs {mix.totalPassedWith}/{haikuMix.totalPairs} trials). One task warns of fewer passes.</p>
+      </div>
+      <div class="result-highlight">
+        <h4>Agent latency &amp; index build</h4>
+        <p class="result-number">{mix.sumTotalSecondsWithIndex} s vs {mix.sumAgentSecondsWithout} s</p>
+        <p>Without: <strong>{mix.sumAgentSecondsWithout} s</strong> · With: <strong>{mix.sumAgentSecondsWith} s</strong> (+24 s cold index)</p>
+        <p class="muted-note">Fresh index per task took {mix.indexSecondsRange[0].toFixed(1)}–{mix.indexSecondsRange[1].toFixed(1)} s. Faster on caller searches; 20% slower on one bug fix.</p>
       </div>
     </div>
-    <p><strong>A later test had a worse result:</strong> in a <a href="#agent-go">search task in Go</a>, TokenSave was cheaper, but it gave fewer correct answers. It is not part of the numbers above.</p>
-    <p><strong>This is not a saving you can expect for all coding work.</strong> Most of it comes from tasks where the agent first has to find something. Four of the eight tasks show no cost difference, and with TokenSave the agent gave fewer correct answers on the ripgrep question. Two tasks ask for callers, which means every place that uses a function. Without these two, the cost is 15% lower, but no difference is shown in the cost per correct answer. Leaving out one of them, or the bug fix for lost worktree settings, is enough to make the lower cost per correct answer uncertain.</p>
-    <div class="benchmark-table-scroll" tabindex="0" role="region" aria-label="Agent benchmark results per task">
-    <table class="agent-table">
-      <caption>Cost, input tokens and time are means per trial. A cost ratio below 1 means that TokenSave was cheaper. Helix is a text editor, and ripgrep is a search tool.</caption>
-      <thead><tr><th scope="col">Task</th><th scope="col">Version</th><th scope="col">Cost ratio (95% interval)</th><th scope="col">TokenSave</th><th scope="col">Correct</th><th scope="col">Cost</th><th scope="col">Input tokens</th><th scope="col">Time</th></tr></thead>
-      {agentTasks.map(task => (
-        <tbody>
-          <tr>
-            <th scope="rowgroup" rowspan="2"><a href={`${agentRuns}/results/${task.run}`}>{task.name}</a></th>
-            <td rowspan="2">{task.version}</td>
-            <td rowspan="2">{task.ratio}</td>
-            <th scope="row">Without</th><td>{task.without.correct}</td><td>{task.without.cost}</td><td>{task.without.tokens}</td><td>{task.without.seconds}</td>
-          </tr>
-          <tr><th scope="row">With</th><td>{task.with.correct}</td><td>{task.with.cost}</td><td>{task.with.tokens}</td><td>{task.with.seconds}</td></tr>
-        </tbody>
-      ))}
-    </table>
+
+    <p>
+      <strong>Do not read the 25% mix reduction as a saving for all coding work.</strong> Nearly all of the saving comes from four tasks where the agent first had to locate symbols across the codebase (two caller searches and two bug fixes whose prompt did not name the files). The other four tasks showed no cost difference, and on the <code>ripgrep</code> impact task the agent produced fewer correct answers with TokenSave (10 of 20 vs. 17 of 20). Leaving out both caller searches reduces the cost difference to 15% (ratio {fmtRatio(mix.sensitivity.withoutCallerSearches.costRatio)}) and eliminates any shown saving per correct answer ({fmtRatio(mix.sensitivity.withoutCallerSearches.costPerCorrectRatio)}). Treated as a sample of arbitrary coding tasks rather than fixed tasks, the across-task geometric-mean cost ratio is <strong>{mix.sensitivity.acrossTasksRandomEffects.costRatio.mean.toFixed(2)} (95% interval {mix.sensitivity.acrossTasksRandomEffects.costRatio.low.toFixed(2)} to {mix.sensitivity.acrossTasksRandomEffects.costRatio.high.toFixed(2)})</strong>, which includes 1.00 (no saving).
+    </p>
+
+    <p>
+      A later <a href="#agent-go">caller search in Go</a> also lowered cost and produced fewer correct answers. The eight-task mix covers the December 27 Rust tasks.
+    </p>
+
+    <h4>Cost ratio and 95% interval by task ({haikuMix.modelLabel})</h4>
+    <p class="muted-note">
+      Paired geometric mean of (cost with TokenSave &divide; cost without TokenSave). Values below <strong>1.00</strong> mean TokenSave cost less; intervals crossing <strong>1.00</strong> show no clear difference (not proof of equivalence). Full token, tool-call, correctness and latency metrics appear in the table directly below.
+    </p>
+    <div class="forest-chart" aria-hidden="true">
+      <div class="forest-scale">
+        <span>Ratio scale (0.00 to 1.50; dashed line = 1.00 baseline)</span>
+        <span class="forest-ticks"><span>0.0</span><span>0.5</span><span>1.0</span><span>1.5</span></span>
+      </div>
+      {haikuMix.tasks.map((task) => {
+        const cr = task.stats.costRatio!;
+        return (
+          <div class={`forest-row outcome-${task.outcomeCategory}`}>
+            <div class="forest-label">
+              <strong>{task.name}</strong>
+              <span class="forest-sub">{task.tokensaveVersion} · {task.pairs} pairs · {task.outcomeLabel} · <strong>{fmtRatio(cr)}</strong></span>
+            </div>
+            <div class="forest-track">
+              <span class="forest-ref" style={`left: ${pctPos(1.0)}`}></span>
+              <span class="forest-ci" style={`left: ${pctPos(cr.low)}; width: ${pctSpan(cr.low, cr.high)}`}></span>
+              <span class="forest-point" style={`left: ${pctPos(cr.mean)}`}></span>
+            </div>
+          </div>
+        );
+      })}
     </div>
-    <ul>
-      <li><strong>Eight tasks are few.</strong> The intervals cover only the variation between repetitions. Seen as a sample of all possible tasks, the average cost ratio is 0.71, with an interval of 0.49 to 1.02 that includes no saving.</li>
-      <li><strong>Narrow choice:</strong> all eight tasks are in Rust, four are in TokenSave's own repositories, and most were chosen for other questions.</li>
-      <li><strong>One agent and one model.</strong> Costs are Claude Code's estimates.</li>
-      <li><strong>Times leave out the index.</strong> TokenSave first builds one, which took 1 to 4 seconds on average here. With it, the bug fix for lost worktree settings took 20% longer than without TokenSave. Other programs on the test computer can affect the times too.</li>
-    </ul>
-    <p><a href="/data/agent-trials-2026-12-27.csv" download>Download the raw numbers of all 312 trials (CSV)</a>. Three of the runs also tested a third setup, with an older version or without the rules. This page and the file leave it out, and the full records include it. The method and all limits are in the <a href={`${benchRepo}/blob/d2611c49c44fbc8518ef4ae6bb64479c29a26045/benchmarks/agent-pilot/AGGREGATE.md`}>report on the eight tasks</a>, and the links in the table lead to the full records and exact commands.</p>
+
+    <div class="benchmark-table-scroll" tabindex="0" role="region" aria-label="Claude Haiku 4.5 agent benchmark results per task">
+      <table class="agent-table">
+        <caption>
+          Per-trial means and paired geometric-mean ratios (with 95% t-intervals) across {haikuMix.totalTrials} sandbox trials on {haikuMix.modelLabel}. Input tokens sum uncached input, prompt-cache reads and prompt-cache writes; uncached input averaged 36–238 tokens per trial. Paired time ratios (with 95% intervals in parentheses) use pairs where both arms passed, matching <code>RESULTS.md</code>.
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Task &amp; repository</th>
+            <th scope="col">Build &amp; pairs</th>
+            <th scope="col">Outcome &amp; paired ratios (95% CI)</th>
+            <th scope="col">Setup</th>
+            <th scope="col">Correct</th>
+            <th scope="col">Model cost</th>
+            <th scope="col">Input tokens</th>
+            <th scope="col">Cached tokens (read / write)</th>
+            <th scope="col">Output tokens</th>
+            <th scope="col">Tool calls (native / TS / all)</th>
+            <th scope="col">Agent time</th>
+            <th scope="col">Total time (+index)</th>
+          </tr>
+        </thead>
+        {haikuMix.tasks.map((task) => (
+          <tbody>
+            <tr>
+              <th scope="rowgroup" rowspan="2">
+                <a href={`${agentPilotTree}/results/${task.runDir}`}>{task.name}</a>
+                <span class="cell-sub">{task.category} · {task.repoName} @ <code>{task.shortRevision}</code></span>
+                <span class="cell-note">{task.outcomeNote}</span>
+              </th>
+              <td rowspan="2">
+                <code>{task.tokensaveVersion}</code>
+                <span class="cell-sub">pre-release · {task.pairs} pairs</span>
+              </td>
+              <td rowspan="2" class="ratio-cell">
+                <span class={`verdict-badge verdict-${task.outcomeCategory}`}>{task.outcomeLabel}</span>
+                <span class="cell-sub"><strong>Cost:</strong> {fmtRatio(task.stats.costRatio)}</span>
+                <span class="cell-sub"><strong>Input tok:</strong> {fmtRatio(task.stats.inputTokenRatio)}</span>
+                <span class="cell-sub"><strong>Agent time:</strong> {fmtRatio(task.stats.agentTimeRatio)}</span>
+                <span class="cell-sub"><strong>Time + index:</strong> {fmtRatio(task.stats.totalTimeWithIndexRatio)}</span>
+                <span class="cell-sub"><strong>Passes p (McNemar / Fisher):</strong> {fmtP(task.stats.mcnemarP)} / {fmtP(task.stats.fisherP)}</span>
+              </td>
+              <th scope="row">Without</th>
+              <td>{task.without.passed} of {task.without.trials}</td>
+              <td>{usd3(task.without.meanCostUsd)}</td>
+              <td>{fmtNum(task.without.meanInputTotal)}</td>
+              <td>{fmtNum(task.without.meanCacheRead)} / {fmtNum(task.without.meanCacheWrite)}</td>
+              <td>{fmtNum(task.without.meanOutputTokens)}</td>
+              <td>{task.without.meanNativeCalls.toFixed(1)} / 0.0 / {task.without.meanTotalToolCalls.toFixed(1)}</td>
+              <td>{task.without.meanAgentSeconds.toFixed(1)} s</td>
+              <td>{task.without.meanTotalSeconds.toFixed(1)} s</td>
+            </tr>
+            <tr>
+              <th scope="row">With + rules</th>
+              <td>{task.with.passed} of {task.with.trials}</td>
+              <td>{usd3(task.with.meanCostUsd)}</td>
+              <td>{fmtNum(task.with.meanInputTotal)}</td>
+              <td>{fmtNum(task.with.meanCacheRead)} / {fmtNum(task.with.meanCacheWrite)}</td>
+              <td>{fmtNum(task.with.meanOutputTokens)}</td>
+              <td>{task.with.meanNativeCalls.toFixed(1)} / {task.with.meanTokensaveCalls.toFixed(1)} / {task.with.meanTotalToolCalls.toFixed(1)}</td>
+              <td>{task.with.meanAgentSeconds.toFixed(1)} s</td>
+              <td>{task.with.meanTotalSeconds.toFixed(1)} s (+{task.with.meanIndexSeconds?.toFixed(1)} s)</td>
+            </tr>
+          </tbody>
+        ))}
+      </table>
+    </div>
 
     <h3 id="agent-go">Later test in Go: cheaper, but fewer correct answers</h3>
-    <p>December 28, 2026 — GitHub CLI 2.108.0, Claude Code 2.1.354 with Haiku 4.5, release candidate 9 of TokenSave 8.0.0 with its rules. The agent had to find a function from a description and then name the ten functions that call it. As planned before the run, this test is reported separately from the eight tasks.</p>
+    <p class="section-meta">Tested <time datetime="2026-12-28">December 28, 2026</time> · GitHub CLI 2.108.0, Claude Code 2.1.354 with Haiku 4.5, release candidate 9 of TokenSave 8.0.0 with its rules. The agent had to find a function from a description and then name the ten functions that call it. As planned before the run, this test is reported separately from the eight tasks.</p>
     <div class="benchmark-table-scroll" tabindex="0" role="region" aria-label="Agent benchmark results for the Go task">
-    <table class="agent-table">
-      <caption>20 trials per setup. Cost, input tokens and time are means per trial.</caption>
-      <thead><tr><th scope="col">TokenSave</th><th scope="col">Correct</th><th scope="col">Callers found</th><th scope="col">Cost</th><th scope="col">Input tokens</th><th scope="col">Time</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">Without</th><td>13 of 20</td><td>193 of 200</td><td>$0.158</td><td>625,659</td><td>69 s</td></tr>
-        <tr><th scope="row">With</th><td>6 of 20</td><td>60 of 200</td><td>$0.047</td><td>139,307</td><td>27 s</td></tr>
-      </tbody>
-    </table>
+      <table class="agent-table">
+        <caption>20 trials per setup. Cost, input tokens and time are means per trial.</caption>
+        <thead><tr><th scope="col">TokenSave</th><th scope="col">Correct</th><th scope="col">Callers found</th><th scope="col">Cost</th><th scope="col">Input tokens</th><th scope="col">Time</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Without</th><td>13 of 20</td><td>193 of 200</td><td>$0.158</td><td>625,659</td><td>69 s</td></tr>
+          <tr><th scope="row">With</th><td>6 of 20</td><td>60 of 200</td><td>$0.047</td><td>139,307</td><td>27 s</td></tr>
+        </tbody>
+      </table>
     </div>
     <ul>
       <li><strong>Cost:</strong> 72% lower with TokenSave (cost ratio 0.28, 95% interval 0.23 to 0.35). Each trial with TokenSave is paired with one without. The ratio is the geometric mean over the 20 pairs, so it differs slightly from the means in the table. Part of this comes from stopping early at the wrong function.</li>
@@ -89,75 +227,251 @@ const agentTasks = [
       <li><strong>Limits:</strong> this is one question, one repository and one model. The difficulty is the similar function, so the result says little about Go in general. A check before the run had already shown that TokenSave's search does not find the right function easily from the description. Costs are Claude Code's estimates. Times leave out the index, which took 9 seconds on average, and other programs on the test computer can affect them.</li>
     </ul>
     <p><a href="/data/agent-trials-2026-12-28-go.csv" download>Download the raw numbers of these 40 trials (CSV)</a>, or read the <a href={`${benchRepo}/tree/0c706f77d8f7321a80e13d9bf277baf0b270111e/benchmarks/agent-pilot/results/2026-12-28-gh-clone-address-callers-rc9`}>full report with records and exact commands</a>.</p>
-  </section>
 
-  <section class="card" aria-labelledby="historical-results">
-    <h2 id="historical-results">Latest published retrieval results</h2>
-    <p>December 6, 2026 — TokenSave 7.19.1, ten standard questions per repository, five independent index builds per repository.</p>
-    <div class="result-highlights">
-      {[
-        { name: "TokenSave", saving: "96.0%", without: "621,074", with: "7,727" },
-        { name: "FastAPI", saving: "98.4%", without: "835,204", with: "9,454" },
-        { name: "ripgrep", saving: "98.5%", without: "643,554", with: "6,757" },
-        { name: "Vue Core", saving: "96.4%", without: "295,723", with: "8,832" },
-      ].map(result => (
-        <div class="result-highlight">
-          <h3>{result.name}</h3>
-          <p class="result-number">{result.saving}</p>
-          <p>Mean token saving per question</p>
-          <p>Without: <strong>{result.without}</strong><br />With: <strong>{result.with}</strong></p>
-        </div>
-      ))}
+    <h3 id="sonnet-results">{sonnetSandbox.modelLabel}: two tasks, kept separate (8.0.0-rc.8, pre-release)</h3>
+    <p class="section-meta">
+      Tested <time datetime={sonnetSandbox.date}>December 27, 2026</time> · {sonnetSandbox.agent} {sonnetSandbox.agentVersion} · <code>{sonnetSandbox.modelId}</code> · 20 paired repetitions per task (80 trials) · Never pooled with Haiku 4.5
+    </p>
+    <p>
+      Stronger models take fewer exploratory steps on their own, which shrinks the room for graph savings and makes fixed MCP context overhead easier to see. On <strong>Helix caller discovery</strong>, {sonnetSandbox.modelLabel} passed all 20 trials on both sides and cut estimated cost by <strong>37%</strong> (total input tokens stayed flat at ratio {fmtRatio(sonnetSandbox.tasks[0].stats.inputTokenRatio)}, while expensive prompt-cache writes fell by 40% and output tokens by 33%; once the 3.4 s cold index build is added, total wall time showed no clear difference at {fmtRatio(sonnetSandbox.tasks[0].stats.totalTimeWithIndexRatio)}). On the <strong>Helix short-hex feature</strong>, {sonnetSandbox.modelLabel} also passed all 20 trials on both sides, but used TokenSave <em>in addition to</em> native file reads—increasing input tokens by <strong>70%</strong>, estimated cost by <strong>14%</strong> ({fmtRatio(sonnetSandbox.tasks[1].stats.costRatio)}, fragile to dropping 1 of 8 pairs), and total time with cold indexing by <strong>24%</strong> ({fmtRatio(sonnetSandbox.tasks[1].stats.totalTimeWithIndexRatio)}).
+    </p>
+
+    <div class="forest-chart" aria-hidden="true">
+      {sonnetSandbox.tasks.map((task) => {
+        const cr = task.stats.costRatio!;
+        return (
+          <div class={`forest-row outcome-${task.outcomeCategory}`}>
+            <div class="forest-label">
+              <strong>{task.name} ({sonnetSandbox.modelLabel})</strong>
+              <span class="forest-sub">{task.tokensaveVersion} · {task.pairs} pairs · {task.outcomeLabel} · <strong>{fmtRatio(cr)}</strong></span>
+            </div>
+            <div class="forest-track">
+              <span class="forest-ref" style={`left: ${pctPos(1.0)}`}></span>
+              <span class="forest-ci" style={`left: ${pctPos(cr.low)}; width: ${pctSpan(cr.low, cr.high)}`}></span>
+              <span class="forest-point" style={`left: ${pctPos(cr.mean)}`}></span>
+            </div>
+          </div>
+        );
+      })}
     </div>
-    <div class="benchmark-table-scroll" tabindex="0" role="region" aria-label="Historical retrieval benchmark results">
-    <table>
-      <caption>Context retrieval tokens and mean savings per question</caption>
-      <thead><tr><th scope="col">Repository</th><th scope="col">Without TokenSave</th><th scope="col">With TokenSave</th><th scope="col">Mean saving</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">TokenSave</th><td>621,074</td><td>7,727</td><td>96.0%</td></tr>
-        <tr><th scope="row">FastAPI</th><td>835,204</td><td>9,454</td><td>98.4%</td></tr>
-        <tr><th scope="row">ripgrep</th><td>643,554</td><td>6,757</td><td>98.5%</td></tr>
-        <tr><th scope="row">Vue Core</th><td>295,723</td><td>8,832</td><td>96.4%</td></tr>
-      </tbody>
-    </table>
+
+    <div class="benchmark-table-scroll" tabindex="0" role="region" aria-label="Claude Sonnet 5.6 agent benchmark results per task">
+      <table class="agent-table">
+        <caption>
+          Per-trial means and paired geometric-mean ratios (with 95% t-intervals) across 80 sandbox trials on {sonnetSandbox.modelLabel} (TokenSave 8.0.0-rc.8). Uncached input averaged 6–10 tokens per trial.
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Task &amp; repository</th>
+            <th scope="col">Build &amp; pairs</th>
+            <th scope="col">Outcome &amp; paired ratios (95% CI)</th>
+            <th scope="col">Setup</th>
+            <th scope="col">Correct</th>
+            <th scope="col">Model cost</th>
+            <th scope="col">Input tokens</th>
+            <th scope="col">Cached tokens (read / write)</th>
+            <th scope="col">Output tokens</th>
+            <th scope="col">Tool calls (native / TS / all)</th>
+            <th scope="col">Agent time</th>
+            <th scope="col">Total time (+index)</th>
+          </tr>
+        </thead>
+        {sonnetSandbox.tasks.map((task) => (
+          <tbody>
+            <tr>
+              <th scope="rowgroup" rowspan="2">
+                <a href={`${agentPilotTree}/results/${task.runDir}`}>{task.name}</a>
+                <span class="cell-sub">{task.category} · {task.repoName} @ <code>{task.shortRevision}</code></span>
+                <span class="cell-note">{task.outcomeNote}</span>
+              </th>
+              <td rowspan="2">
+                <code>{task.tokensaveVersion}</code>
+                <span class="cell-sub">pre-release · {task.pairs} pairs</span>
+              </td>
+              <td rowspan="2" class="ratio-cell">
+                <span class={`verdict-badge verdict-${task.outcomeCategory}`}>{task.outcomeLabel}</span>
+                <span class="cell-sub"><strong>Cost:</strong> {fmtRatio(task.stats.costRatio)}</span>
+                <span class="cell-sub"><strong>Input tok:</strong> {fmtRatio(task.stats.inputTokenRatio)}</span>
+                <span class="cell-sub"><strong>Agent time:</strong> {fmtRatio(task.stats.agentTimeRatio)}</span>
+                <span class="cell-sub"><strong>Time + index:</strong> {fmtRatio(task.stats.totalTimeWithIndexRatio)}</span>
+                <span class="cell-sub"><strong>Passes p (McNemar / Fisher):</strong> {fmtP(task.stats.mcnemarP)} / {fmtP(task.stats.fisherP)}</span>
+              </td>
+              <th scope="row">Without</th>
+              <td>{task.without.passed} of {task.without.trials}</td>
+              <td>{usd3(task.without.meanCostUsd)}</td>
+              <td>{fmtNum(task.without.meanInputTotal)}</td>
+              <td>{fmtNum(task.without.meanCacheRead)} / {fmtNum(task.without.meanCacheWrite)}</td>
+              <td>{fmtNum(task.without.meanOutputTokens)}</td>
+              <td>{task.without.meanNativeCalls.toFixed(1)} / 0.0 / {task.without.meanTotalToolCalls.toFixed(1)}</td>
+              <td>{task.without.meanAgentSeconds.toFixed(1)} s</td>
+              <td>{task.without.meanTotalSeconds.toFixed(1)} s</td>
+            </tr>
+            <tr>
+              <th scope="row">With + rules</th>
+              <td>{task.with.passed} of {task.with.trials}</td>
+              <td>{usd3(task.with.meanCostUsd)}</td>
+              <td>{fmtNum(task.with.meanInputTotal)}</td>
+              <td>{fmtNum(task.with.meanCacheRead)} / {fmtNum(task.with.meanCacheWrite)}</td>
+              <td>{fmtNum(task.with.meanOutputTokens)}</td>
+              <td>{task.with.meanNativeCalls.toFixed(1)} / {task.with.meanTokensaveCalls.toFixed(1)} / {task.with.meanTotalToolCalls.toFixed(1)}</td>
+              <td>{task.with.meanAgentSeconds.toFixed(1)} s</td>
+              <td>{task.with.meanTotalSeconds.toFixed(1)} s (+{task.with.meanIndexSeconds?.toFixed(1)} s)</td>
+            </tr>
+          </tbody>
+        ))}
+      </table>
     </div>
-    <p>The baseline reads relevant files in full; these are retrieval measurements, not total agent-session savings or measurements of the 8.0 architecture. Mean savings are calculated per question, not from the ratio of aggregate token counts.</p>
-    <p><a href={`${benchRepo}/blob/main/historical/INDEX.md`}>Historical results and raw-data archive</a></p>
+
+    <h3 id="overhead-and-releases">Unused-tool overhead and release-candidate checks</h3>
+    <p>
+      Three of the December 27 sandbox runs included a third arm, and two standalone <code>8.0.0-rc.8</code> reruns were also recorded on the same day:
+    </p>
+    <ul>
+      <li>
+        <strong>Connected when not needed (<a href={`${agentPilotTree}/results/${unused.runDir}`}><code>{unused.runDir}</code></a>, <code>{unused.tokensaveVersion}</code>, {unused.pairs} pairs):</strong> When the prompt already named the target file and function, connecting TokenSave <em>without</em> rules (<code>Tools only</code>) resulted in <strong>{unused.toolsOnly.usedTokensave} of {unused.toolsOnly.trials} trials calling TokenSave</strong> and added <strong>{fmtNum(unused.firstCallExtraTokensToolsOnly)} input tokens</strong> to the first model call (re-read from prompt cache on later turns, about {unused.estimatedFixedCostShareToolsOnlyPct}% calculated fixed overhead on a short trial, or ~${unused.coldCacheFirstCallExtraCostUsd.toFixed(3)} when the provider cache is cold; measured cost ratio {fmtRatio(unused.toolsOnly.costRatio)}, {unused.toolsOnly.passed}/{unused.toolsOnly.trials} vs. {unused.baseline.passed}/{unused.baseline.trials} correct). Adding the installed <strong>rules</strong> added {fmtNum(unused.firstCallExtraTokensGuided - unused.firstCallExtraTokensToolsOnly)} more tokens ({fmtNum(unused.firstCallExtraTokensGuided)} total) and led {unused.toolsAndRules.usedTokensave} of {unused.toolsAndRules.trials} trials to call <code>tokensave_context</code> once anyway (cost ratio {fmtRatio(unused.toolsAndRules.costRatio)}).
+      </li>
+      <li>
+        <strong>Release-candidate comparison (<code>8.0.0-rc.8</code> vs. <code>8.0.0-rc.9</code>, <a href={`${agentPilotBlob}/RELEASES.md`}><code>RELEASES.md</code></a>):</strong> On Helix callers (<a href={`${agentPilotTree}/results/${additionalSandboxChecks.releaseComparisons[0].runDir}`}><code>{additionalSandboxChecks.releaseComparisons[0].runDir}</code></a>), <code>rc.9</code> vs. <code>rc.8</code> passed {additionalSandboxChecks.releaseComparisons[0].candidatePassed}/20 vs. {additionalSandboxChecks.releaseComparisons[0].previousPassed}/20 with cost ratio {fmtRatio(additionalSandboxChecks.releaseComparisons[0].costRatio)} (no regression shown against the {additionalSandboxChecks.releaseComparisons[0].costThreshold.toFixed(2)} threshold). On TokenSave Core callers (<a href={`${agentPilotTree}/results/${additionalSandboxChecks.releaseComparisons[1].runDir}`}><code>{additionalSandboxChecks.releaseComparisons[1].runDir}</code></a>), <code>rc.9</code> vs. <code>rc.8</code> passed {additionalSandboxChecks.releaseComparisons[1].candidatePassed}/20 vs. {additionalSandboxChecks.releaseComparisons[1].previousPassed}/20 with cost ratio {fmtRatio(additionalSandboxChecks.releaseComparisons[1].costRatio)} (inconclusive because the upper bound exceeds {additionalSandboxChecks.releaseComparisons[1].costThreshold.toFixed(2)}).
+      </li>
+      <li>
+        <strong>Standalone <code>8.0.0-rc.8</code> sandbox reruns ({haikuMix.modelLabel}):</strong> Earlier on December 27, <a href={`${agentPilotTree}/results/${additionalSandboxChecks.haikuRc8CallerRepeats[0].runDir}`}><code>{additionalSandboxChecks.haikuRc8CallerRepeats[0].runDir}</code></a> measured cost ratio {fmtRatio(additionalSandboxChecks.haikuRc8CallerRepeats[0].stats.costRatio)} (20/20 with vs. 7/20 without; baseline pass count rose back to 14/20 in the <code>rc.9</code> run, so 20 vs. 7 should not be read as a stable accuracy gap), and <a href={`${agentPilotTree}/results/${additionalSandboxChecks.haikuRc8CallerRepeats[1].runDir}`}><code>{additionalSandboxChecks.haikuRc8CallerRepeats[1].runDir}</code></a> measured cost ratio {fmtRatio(additionalSandboxChecks.haikuRc8CallerRepeats[1].stats.costRatio)} (20/20 on both sides).
+      </li>
+    </ul>
+
+    <p class="downloads-line">
+      <strong>Raw trial measurements (CSV):</strong>{" "}
+      <a href="/data/agent-trials-2026-12-27.csv" download>Eight-task Haiku mix (312 trials, CSV)</a> ·{" "}
+      <a href="/data/agent-sandbox-trials-2026-12-27.csv" download>All 12 December 27 sandbox runs &amp; third arms (532 trials, CSV)</a> ·{" "}
+      <a href="/blog/real-world-agent-benchmarks/">Narrative analysis on the blog</a>
+    </p>
   </section>
 
-  <section class="card" aria-labelledby="independent-review">
-    <h2 id="independent-review">Independent user benchmark</h2>
-    <p>In a historical review, Tobias Reithmeier reported 94% mean token savings on ten retrieval questions in his website project: approximately 53,900 baseline tokens versus 3,000 with TokenSave. He also reported more than 12 million tokens saved across his projects according to the built-in monitor.</p>
-    <p>The retrieval comparison uses the full-file baseline of <code>tokensave bench</code>; the monitor figure is self-reported telemetry, not a controlled end-to-end Claude Code experiment. Neither figure measures the current 8.0 architecture or guarantees equivalent savings elsewhere.</p>
-    <p><a href="https://www.tobiasreithmeier.de/en/blog/tokensave-mcp-server-tutorial-review">Read Tobias Reithmeier's independent review and benchmark</a>.</p>
+  <section aria-labelledby="when-it-helps">
+    <h2 id="when-it-helps">Where TokenSave helps — and where native tools are enough</h2>
+    <p>
+      Trajectory analysis across the benchmark suite (<a href={`${agentPilotBlob}/TRAJECTORY-FINDINGS.md`}><code>TRAJECTORY-FINDINGS.md</code></a>) shows a consistent pattern: <strong>TokenSave lowers cost when a graph query replaces multi-step <code>Glob</code>/<code>Grep</code>/<code>Read</code> exploration</strong>. When an agent uses TokenSave on top of its normal file reads, or when no search was needed, the fixed tool-schema and rules context is not earned back.
+    </p>
+    <div class="grid usecase-grid">
+      <article class="card">
+        <h3>Supported by agent evidence</h3>
+        <ul>
+          <li><strong>Caller discovery across crates and modules:</strong> Finding a symbol from behavior and listing every non-test caller cut estimated cost by <strong>37% to 72%</strong> across Haiku 4.5 and Sonnet 5.6, replacing 6–29 native search/read calls with 3–12 TokenSave calls.</li>
+          <li><strong>Symptom-only bug investigation:</strong> When a bug report did not name the affected files (<code>worktree-config</code>), graph navigation halved prompt-cache writes and cut cost by <strong>38%</strong> (20/20 passes), with a smaller, fragile <strong>25%</strong> reduction on <code>undecided-calls</code>.</li>
+        </ul>
+      </article>
+      <article class="card">
+        <h3>Mixed or unproven so far</h3>
+        <ul>
+          <li><strong>Compiler-strict change-impact lists:</strong> Asking which functions break after adding a struct or enum field required reading surrounding implementation details as well as callers. Agents made 11–17 TokenSave calls <em>plus</em> 10–12 native calls, yielding <strong>no cost saving</strong> (ratios 0.99 and 1.02) and a <strong>lower pass count on <code>ripgrep</code></strong> (10/20 vs. 17/20).</li>
+          <li><strong>Caller discovery with similar symbols:</strong> In the <a href="#agent-go">GitHub CLI Go task</a>, estimated cost fell by <strong>72%</strong>, and correct answers fell from <strong>13/20 to 6/20</strong>. Refactoring, code review and test authoring remain untested in this suite.</li>
+        </ul>
+      </article>
+      <article class="card">
+        <h3>Native tools are sufficient</h3>
+        <ul>
+          <li><strong>Already-localized edits:</strong> When your prompt already names the file and function (<code>build-lock-package-fields</code>), native tools finish in ~3–4 calls (mean 2.5 search/read calls, 3.5 total tool calls including edits). An unused MCP server adds ~2,521–2,944 first-call tokens (~4–5% of a short Haiku session).</li>
+          <li><strong>Small localized features:</strong> When two target files are easy to locate with one search (<code>helix-short-hex</code>), TokenSave showed no difference on Haiku (0.95) and <strong>increased cost by 14%</strong> (+24% time with cold index) on Sonnet 5.6.</li>
+          <li><strong>One-off cold sessions on large repos:</strong> Cold index builds took 1.0–4.2 s in the Rust agent runs (and up to 22.0 s on FastAPI's 3,292 files). In normal daily use you run <code>tokensave init</code> once and sync incrementally, but cold single-shot scripts pay the full build time.</li>
+        </ul>
+      </article>
+    </div>
   </section>
 
-  <section class="card"><h2>Methodology and reproducibility</h2><p>Benchmark claims should link to the raw data, tested TokenSave and agent versions, hardware, corpus, task, baseline and exact commands. Compare equivalent work and report variance; distinguish measured results from estimates.</p>
-  <p>The numbers displayed by the worldwide counter are community telemetry, not a controlled benchmark. They do not measure quality or guarantee savings for an individual project.</p></section>
+  <section class="card" aria-labelledby="agent-coverage">
+    <h2 id="agent-coverage">Agent coverage: Claude Code, Codex, and other agents</h2>
+    <p>
+      Coding agents load MCP schemas differently (eager tool definitions vs. deferred tool search), wrap prompts in different system instructions, expose different built-in search tools and hooks, and account for cached tokens differently. <strong>We never extrapolate Claude Code results to other agents.</strong>
+    </p>
+    <div class="benchmark-table-scroll" tabindex="0" role="region" aria-label="End-to-end benchmark coverage by coding agent">
+      <table class="agent-table">
+        <caption>Current benchmark availability by coding agent as of December 28, 2026</caption>
+        <thead>
+          <tr>
+            <th scope="col">Coding agent</th>
+            <th scope="col">TokenSave integration</th>
+            <th scope="col">Validated end-to-end benchmarks</th>
+            <th scope="col">Notes &amp; how to measure</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Claude Code</th>
+            <td>Supported (<code>tokensave install --agent claude</code>)</td>
+            <td><strong>Available</strong> — 12 December 27 sandbox runs and the <a href="#agent-go">December 28 Go run</a> (<code>2.1.354</code>, Haiku 4.5 &amp; Sonnet 5.6, <code>8.0.0-rc.8</code>/<code>rc.9</code>)</td>
+            <td>Costs are Claude Code estimates; shell hooks were not enabled in these runs.</td>
+          </tr>
+          <tr>
+            <th scope="row">Codex CLI</th>
+            <td>Supported (<code>tokensave install --agent codex</code>)</td>
+            <td><strong>Unavailable</strong> (no live model runs published)</td>
+            <td>Sandbox isolation &amp; tool wiring verified offline against a deterministic mock (Codex <code>0.179.0</code> in <a href={`${agentPilotBlob}/ISOLATION.md#offline-codex-control`}><code>ISOLATION.md</code></a>); live A/B runs pending. <a href="#other-agents">Run locally →</a></td>
+          </tr>
+          <tr>
+            <th scope="row">OpenCode</th>
+            <td>Supported (<code>tokensave install --agent opencode</code>)</td>
+            <td><strong>Unavailable</strong></td>
+            <td>Requires restarting <code>opencode service</code> and waiting for MCP connection before measuring. <a href="#other-agents">Run locally →</a></td>
+          </tr>
+          <tr>
+            <th scope="row">GitHub Copilot CLI</th>
+            <td>Supported (<code>tokensave install --agent copilot</code>)</td>
+            <td><strong>Unavailable</strong></td>
+            <td>Token usage is recorded via <code>--usage-output-file</code> on disposable checkouts. <a href="#other-agents">Run locally →</a></td>
+          </tr>
+          <tr>
+            <th scope="row">Cursor, Gemini CLI, Antigravity, Qwen Code, Zed &amp; others</th>
+            <td>Supported (<a href="https://docs.tokensave.dev/integrations/agents/">agent setup matrix</a>)</td>
+            <td><strong>Unavailable</strong></td>
+            <td>Context-retrieval microbenchmarks (<code>tokensave bench</code>) are agent-independent, but do not measure end-to-end agent cost or accuracy.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
 
-  <section aria-labelledby="run-yourself">
-    <h2 id="run-yourself">Run the benchmarks yourself</h2>
-    <p>Three tools, from the quickest to the most complete. The first ships with TokenSave; the other two are in the <a href={benchRepo}>tokensave-benchmarks repository</a>. To measure Codex, OpenCode, Copilot or another agent, see <a href="#other-agents">With other agents</a>.</p>
+  <section class="card" aria-labelledby="try-locally">
+    <h2 id="try-locally">Try TokenSave and benchmark your own repository</h2>
+    <p>
+      Install the CLI, wire up your coding agent, and build a local index in four commands. <code>cargo install tokensave</code> installs the latest stable release (<a href={provenance.latestStableRelease.releaseUrl}>v{provenance.latestStableRelease.version}</a>); see the <a href="https://docs.tokensave.dev/getting-started/installation/">installation and quickstart guide</a> for prebuilt binaries, package managers and <a href="https://github.com/tokensave-dev/tokensave-cli/releases">8.0.0 release candidates</a>.
+    </p>
 
-    <h3>1. On your own project: <code>tokensave bench</code></h3>
-    <p>Asks 10 everyday questions about the project (how configuration is loaded, where the entry point is, how errors propagate…) and compares, for each one, the tokens TokenSave returns with the tokens of the files that context comes from, read in full. It runs locally and makes no model calls.</p>
-    <pre tabindex="0" role="region" aria-label="tokensave bench commands"><code>cd /path/to/your/project
-tokensave init                     # index the project once
-tokensave bench                    # table: tokens without and with TokenSave, per question
-tokensave bench --json             # the same, machine-readable
-tokensave bench --queries my.toml  # your own questions
-tokensave bench --max-nodes 10     # at most 10 symbols per answer (default 20)</code></pre>
-    <p>A query file is a list of questions in TOML:</p>
-    <pre tabindex="0" role="region" aria-label="Example query file"><code>[[query]]
+    <div class="quickstart-grid">
+      <div>
+        <h3>1. Install and index once</h3>
+        <pre tabindex="0" role="region" aria-label="Quickstart installation commands"><code>cargo install tokensave
+tokensave install              # configure your installed coding agents
+cd /path/to/your/project
+tokensave init                 # build the local code graph</code></pre>
+      </div>
+      <div>
+        <h3>2. Run a 30-second local check (free, no API key)</h3>
+        <pre tabindex="0" role="region" aria-label="Quick local retrieval benchmark commands"><code>cd /path/to/your/project
+tokensave bench                # 10 retrieval questions vs full-file baseline
+tokensave bench --json         # machine-readable output</code></pre>
+      </div>
+    </div>
+    <p class="muted-note">
+      <strong>What <code>tokensave bench</code> measures:</strong> It compares the tokens returned by TokenSave for 10 repository questions against reading every matched source file in full. It makes no model calls and costs nothing, so it is a quick sanity check that your repository indexes cleanly—not a measurement of full coding-agent session savings or answer correctness.
+    </p>
+
+    <h3 id="run-yourself">Reproduce published benchmarks or test another agent</h3>
+    <p>
+      For custom query files, multi-run hardware-pinned benchmarks (<a href={benchRepo}><code>tokensave-benchmarks</code></a>) or paid end-to-end A/B agent comparisons, open the guides below.
+    </p>
+
+    <details class="bench-details">
+      <summary>Custom <code>tokensave bench</code> TOML queries and standalone <code>tokensave-bench</code> runner</summary>
+      <p>Pass your own repository-specific questions in TOML, or cap the symbol budget:</p>
+      <pre tabindex="0" role="region" aria-label="Custom tokensave bench commands"><code>tokensave bench --queries my.toml --max-nodes 10</code></pre>
+      <pre tabindex="0" role="region" aria-label="Example query file"><code>[[query]]
 task = "How are user sessions created and expired?"
 
 [[query]]
 task = "Where is the payment provider called?"</code></pre>
-    <p>"Without" assumes the agent reads every file the answer comes from in full; real agents sometimes read only part of a file, so the real difference is smaller. It does not run an agent or check that the answer is correct.</p>
-
-    <h3>2. Reproducible runs: <code>tokensave-bench</code></h3>
-    <p>A standalone runner for results you want to publish or compare across versions. It copies the project into an isolated directory, pins the CPU profile, rebuilds the index several times and records versions, hardware and checksums with every result.</p>
-    <pre tabindex="0" role="region" aria-label="tokensave-bench commands"><code>git clone {benchRepo}.git
+      <p>
+        For publishable cross-version retrieval, indexing and MCP round-trip measurements, use <code>tokensave-bench</code> from <a href={benchRepo}><code>tokensave-benchmarks</code></a>. It copies the target repository into an isolated workspace, pins CPU profiles and records versions, hardware and graph SHA-256 digests (<a href={`${pinnedBlob}/METHODOLOGY.md`}><code>METHODOLOGY.md</code></a>):
+      </p>
+      <pre tabindex="0" role="region" aria-label="tokensave-bench commands"><code>git clone {benchRepo}.git
 cd tokensave-benchmarks
 cargo build --release --bin tokensave-bench
 ./target/release/tokensave-bench info        # versions, database backend, hardware
@@ -166,7 +480,7 @@ cargo build --release --bin tokensave-bench
 ./target/release/tokensave-bench retrieval --project /path/to/repo --name my-repo \
   --runs 5 --out-json target/retrieval.json --out-md target/retrieval.md
 
-# The same, through an installed tokensave binary instead of the library
+# Through an installed tokensave binary instead of the library
 ./target/release/tokensave-bench retrieval --project /path/to/repo --name my-repo \
   --external-bin "$(command -v tokensave)" --out-json target/retrieval-cli.json
 
@@ -178,23 +492,31 @@ cargo build --release --bin tokensave-bench
 
 # Flag regressions against a baseline result
 ./target/release/tokensave-bench compare --baseline old.json --candidate target/retrieval.json</code></pre>
-    <p>The repository's <code>benchmarks/retrieval/run.sh</code> runs the retrieval benchmark on four pinned open-source repositories, and its <code>historical/</code> folder keeps earlier results as baselines. Method and disclosure rules: <a href={`${benchRepo}/blob/main/METHODOLOGY.md`}>METHODOLOGY.md</a>.</p>
+    </details>
 
-    <h3>3. Full agent sessions: <code>tokensave-bench agent</code></h3>
-    <p>Runs a real coding task with <a href="https://docs.claude.com/en/docs/claude-code">Claude Code</a> without TokenSave, with TokenSave, and optionally with TokenSave plus its agent rules. It checks every answer itself and reports correctness, time, tool calls, tokens and cost. <strong>Every trial is a paid model run</strong>; <code>--total-budget-cents</code> limits the estimated total cost, and <code>agent plan</code> shows the limit without calling a model. <code>--task</code> selects the task.</p>
-    <pre tabindex="0" role="region" aria-label="Agent benchmark commands"><code># In the tokensave-benchmarks checkout; needs git, Rust, tokensave and Claude Code
+    <details class="bench-details">
+      <summary>Paid Claude Code sandbox harness: <code>tokensave-bench agent</code></summary>
+      <p>
+        Runs paired coding tasks with <a href="https://docs.claude.com/en/docs/claude-code">Claude Code</a> inside a Bubblewrap + Landlock sandbox (requires Linux 6.12+ and user namespaces), grades every answer deterministically, and records cost, tokens, tool calls and wall time. <strong>Every trial calls a paid model</strong>; <code>agent plan</code> previews the schedule and maximum budget without calling a model.
+      </p>
+      <pre tabindex="0" role="region" aria-label="Agent benchmark commands"><code># In the tokensave-benchmarks checkout; needs Linux 6.12+, bubblewrap, git, Rust, tokensave and Claude Code
 # Set ANTHROPIC_API_KEY, or CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`
 ./target/release/tokensave-bench agent plan --guided
 ./target/release/tokensave-bench agent run --guided --out target/agent.jsonl
 ./target/release/tokensave-bench agent report --input target/agent.jsonl</code></pre>
-    <p>Tasks, setups and options: <a href={`${benchRepo}#rust-agent-pilot`}>Rust agent pilot</a>. Published runs: <a href={`${benchRepo}/blob/main/benchmarks/agent-pilot/RESULTS.md`}>agent results</a>.</p>
+      <p>
+        Tasks, isolation checks and options: <a href={`${benchRepo}#rust-agent-pilot`}>Rust agent pilot</a> · <a href={`${agentPilotBlob}/RESULTS.md`}>Published agent results</a>.
+      </p>
+    </details>
 
-    <h3 id="other-agents">4. With other agents: Codex, OpenCode, Copilot and more</h3>
-    <p><code>tokensave bench</code> and the <code>tokensave-bench</code> retrieval, indexing and MCP commands do not run an agent, so their results do not depend on the one you use. <code>tokensave-bench agent</code> currently runs Claude Code only. For any other agent, run the same task yourself without and with TokenSave. <strong>Every run uses your own plan or API credits.</strong></p>
-
-    <h4>Prepare two checkouts</h4>
-    <p>Use separate clones of the same commit and index only one of them. Choose a question with an answer you can check, and a model that stays the same in every run. If the project's own agent instructions (such as <code>AGENTS.md</code>) mention TokenSave, remove that text from both clones.</p>
-    <pre tabindex="0" role="region" aria-label="Prepare the two checkouts"><code>mkdir -p ~/bench
+    <h4 id="other-agents">Measure Codex CLI, OpenCode, Copilot or another agent</h4>
+    <p>
+      <code>tokensave-bench agent</code> currently drives Claude Code only. To benchmark another supported agent on your own project, use two separate clones at the same commit, index only one, alternate run order across at least three paired repetitions, and verify every answer yourself. <strong>Every run uses your own plan or API credits.</strong>
+    </p>
+    <details class="bench-details">
+      <summary>Step-by-step paired A/B commands for Codex CLI, OpenCode, GitHub Copilot CLI and others</summary>
+      <p><strong>1. Prepare two clean checkouts</strong> (strip any existing TokenSave mentions from project <code>AGENTS.md</code> in both clones so baseline stays clean):</p>
+      <pre tabindex="0" role="region" aria-label="Prepare the two checkouts"><code>mkdir -p ~/bench
 git clone /path/to/your/project ~/bench/without
 git clone /path/to/your/project ~/bench/with
 (cd ~/bench/with && tokensave init)
@@ -202,93 +524,494 @@ git clone /path/to/your/project ~/bench/with
 export MODEL="your-model-id"   # OpenCode: provider/model
 export PROMPT="Which functions call parse_config? List each as path::function."</code></pre>
 
-    <h4>Switch TokenSave off and on</h4>
-    <p>Uninstalling removes the MCP server, rules and hooks for that agent, so the baseline has no trace of them. It also removes tool approvals you added for TokenSave. Run the agent's block below after each switch.</p>
-    <pre tabindex="0" role="region" aria-label="Switch TokenSave off and on"><code># Before a run without TokenSave (codex, opencode, copilot, ...)
+      <p><strong>2. Switch TokenSave off and on cleanly between runs</strong> (uninstalling removes MCP registration, rules and hooks — plus any saved TokenSave tool approvals):</p>
+      <pre tabindex="0" role="region" aria-label="Switch TokenSave off and on"><code># Before a run without TokenSave (codex, opencode, copilot, ...)
 tokensave uninstall --agent codex --keep-git-hooks
 
 # Before a run with TokenSave
 tokensave install --agent codex --git-hook no</code></pre>
 
-    <h4>Codex CLI</h4>
-    <pre tabindex="0" role="region" aria-label="Codex CLI benchmark commands"><code># Without: `codex mcp list` must not show tokensave
+      <p><strong>3a. Codex CLI</strong> (usage is in <code>turn.completed</code> events; disclose whether you trusted the shell hook via <code>/hooks</code>):</p>
+      <pre tabindex="0" role="region" aria-label="Codex CLI benchmark commands"><code># Without: `codex mcp list` must not show tokensave
 codex exec --json --sandbox read-only -m "$MODEL" -C ~/bench/without "$PROMPT" > codex-without-1.jsonl
 
 # With: `codex mcp list` must show tokensave as enabled
 codex exec --json --sandbox read-only -m "$MODEL" -C ~/bench/with "$PROMPT" > codex-with-1.jsonl</code></pre>
-    <p>Token usage is in the <code>turn.completed</code> events. Codex skips the TokenSave shell hook until you trust it with <code>/hooks</code>; say in your results whether you did.</p>
 
-    <h4>OpenCode</h4>
-    <pre tabindex="0" role="region" aria-label="OpenCode benchmark commands"><code># After each switch, restart the background server so it reads the new configuration
-opencode service restart
-
-# Without: `opencode mcp list` must not show tokensave
+      <p><strong>3b. OpenCode 2</strong> (usage is in <code>step_finish</code> events; wait until <code>opencode mcp list</code> shows <code>tokensave</code> connected):</p>
+      <pre tabindex="0" role="region" aria-label="OpenCode benchmark commands"><code>opencode service restart
 (cd ~/bench/without && opencode run --format json -m "$MODEL" "$PROMPT") > opencode-without-1.jsonl
 
-# With: wait until `opencode mcp list` shows tokensave as connected
+# After `tokensave install --agent opencode --git-hook no && opencode service restart`:
 (cd ~/bench/with && opencode mcp list)
 (cd ~/bench/with && opencode run --format json -m "$MODEL" "$PROMPT") > opencode-with-1.jsonl</code></pre>
-    <p>Token usage is in the <code>step_finish</code> events. These commands are for OpenCode 2. MCP servers connect in the background, so a run started too early may not have the TokenSave tools.</p>
 
-    <h4>GitHub Copilot CLI</h4>
-    <pre tabindex="0" role="region" aria-label="GitHub Copilot CLI benchmark commands"><code># Without: `copilot mcp list` must not show tokensave
-copilot -C ~/bench/without --model "$MODEL" --allow-all-tools --deny-tool=write \
+      <p><strong>3c. GitHub Copilot CLI</strong> (usage is in <code>.usage.json</code>; use <code>--allow-all-tools</code> only in disposable clones):</p>
+      <pre tabindex="0" role="region" aria-label="GitHub Copilot CLI benchmark commands"><code>copilot -C ~/bench/without --model "$MODEL" --allow-all-tools --deny-tool=write \
   --output-format json --usage-output-file copilot-without-1.usage.json \
   -p "$PROMPT" > copilot-without-1.jsonl
 
-# With: `copilot mcp list` must show tokensave
 copilot -C ~/bench/with --model "$MODEL" --allow-all-tools --deny-tool=write \
   --output-format json --usage-output-file copilot-with-1.usage.json \
   -p "$PROMPT" > copilot-with-1.jsonl</code></pre>
-    <p>Token usage is in the <code>.usage.json</code> files. <code>--allow-all-tools</code> lets the agent run shell commands without asking, so use it only in clones you can throw away.</p>
 
-    <h4>Any other supported agent</h4>
-    <p>The same steps work with every agent that <code>tokensave install --agent</code> accepts, including Cursor, Gemini CLI, Qwen Code and Zed: see the <a href="https://docs.tokensave.dev/integrations/agents/">list of agents and identifiers</a>. If the agent has no command for scripted runs, start a new session for each run, paste the same prompt and note the usage it reports.</p>
+      <p>
+        <strong>Other agents &amp; reporting rules:</strong> The same protocol applies to every identifier in the <a href="https://docs.tokensave.dev/integrations/agents/">supported agents list</a> (Cursor, Gemini CLI, Antigravity, Qwen Code, Zed). Alternate which arm goes first, verify that treatment runs actually invoked TokenSave tools and baseline runs did not, check answer correctness, and report both arms side by side (uncached and cached tokens, tool calls, cost, latency, pass count and range) without comparing token counts across different agents.
+      </p>
+    </details>
+  </section>
 
-    <h4>Compare the results</h4>
+  <section class="card" aria-labelledby="historical-results">
+    <h2 id="historical-results">Historical benchmarks, retrieval microbenchmarks, and user reports</h2>
+    <p class="disclosure-box">
+      <strong>Do not confuse retrieval savings with end-to-end agent savings.</strong> Retrieval microbenchmarks measure how many tokens a single <code>tokensave_context</code> query returns compared with reading every matched file in full, with no LLM in the loop. Full coding-agent sessions include system prompts, tool schemas, prompt caching, multi-turn reasoning, native file reads before editing, and retries—so end-to-end cost changes are much smaller (from 37–72% savings on caller searches to 0% or a 14% cost increase on localized edits).
+    </p>
+
+    <h3>Context-retrieval microbenchmark (TokenSave {historicalRetrieval.tokensaveVersion} stable, <time datetime={historicalRetrieval.date}>December 6, 2026</time>)</h3>
+    <p>
+      {historicalRetrieval.questionsPerRepo} standard architecture questions per repository across {historicalRetrieval.independentIndexBuildsPerRepo} independent cold index builds on {historicalRetrieval.host}. Tested on <strong>TokenSave {historicalRetrieval.tokensaveVersion}</strong> ({historicalRetrieval.architectureNote}).
+    </p>
+    <div class="result-highlights">
+      {historicalRetrieval.repos.map((repo) => (
+        <div class="result-highlight">
+          <h4>{repo.name}</h4>
+          <p class="result-number">{repo.meanSavingPct.toFixed(1)}%</p>
+          <p>Mean retrieval reduction / question</p>
+          <p class="muted-note">
+            Full-file baseline: <strong>{fmtNum(repo.withoutTokens)}</strong><br />
+            With TokenSave: <strong>{fmtNum(repo.withTokens)}</strong><br />
+            Cold index ({fmtNum(repo.trackedFiles)} files): <strong>{repo.medianIndexSeconds.toFixed(1)} s</strong>
+          </p>
+        </div>
+      ))}
+    </div>
+
+    <div class="benchmark-table-scroll" tabindex="0" role="region" aria-label="Historical TokenSave 7.19.1 retrieval microbenchmark results">
+      <table class="agent-table">
+        <caption>
+          Context-retrieval tokens summed across 10 standard questions (full-file baseline vs. TokenSave {historicalRetrieval.tokensaveVersion}), mean per-question reduction and median cold index build time.
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Repository</th>
+            <th scope="col">Pinned ref</th>
+            <th scope="col">Tracked files</th>
+            <th scope="col">Median cold index</th>
+            <th scope="col">Full-file baseline tokens</th>
+            <th scope="col">With TokenSave {historicalRetrieval.tokensaveVersion}</th>
+            <th scope="col">Mean reduction / question</th>
+          </tr>
+        </thead>
+        <tbody>
+          {historicalRetrieval.repos.map((repo) => (
+            <tr>
+              <th scope="row">{repo.name}</th>
+              <td><code>{repo.ref}</code> (<code>{repo.shortCommit}</code>)</td>
+              <td>{fmtNum(repo.trackedFiles)}</td>
+              <td>{repo.medianIndexSeconds.toFixed(1)} s</td>
+              <td>{fmtNum(repo.withoutTokens)}</td>
+              <td>{fmtNum(repo.withTokens)}</td>
+              <td>{repo.meanSavingPct.toFixed(1)}%</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted-note">
+      <strong>Full-file baseline limitation:</strong> "Full-file baseline" counts every matched source file in full; real coding agents often use <code>Grep</code> or slice line ranges with <code>Read</code>. Mean reductions are averaged per question rather than computed from summed token totals, and do not grade answer accuracy or measure the 8.0 architecture. Raw JSON runs: <a href={`${pinnedTree}/historical/retrieval/2026-12-06-tokensave-7.19.1`}><code>historical/retrieval/2026-12-06-tokensave-7.19.1/</code></a> · <a href={`${pinnedBlob}/historical/INDEX.md`}>Complete historical archive</a>.
+    </p>
+
+    <h3 id="superseded-runs">Superseded pre-sandbox and earlier agent records (excluded from headline claims)</h3>
     <ul>
-      <li>Run each side at least three times and alternate which goes first, because provider caching can favor later runs.</li>
-      <li>Check every answer. A cheaper wrong answer is not a saving.</li>
-      <li>Confirm that the runs with TokenSave actually called its tools, and that the others did not.</li>
-      <li>Report both sides: tokens (cached separately), tool calls, cost, time and correct answers, with the number of runs and the range.</li>
-      <li>Compare each agent only with itself. Agents count tokens differently.</li>
+      <li>
+        <strong>Pre-sandbox 8.0.0-rc runs (December 20–24, 2026):</strong> During an <a href="/blog/benchmark-isolation-lessons/">isolation audit on December 24, 2026</a> (<a href={`${agentPilotBlob}/ISOLATION.md`}><code>ISOLATION.md</code></a>), 46 of 52 early record files were found to have run in environments where held-out tests, operator files, or cross-project <code>graph_root</code> queries were reachable in principle. No record showed exploitation (and file-size checks found zero full reads of held-out tests), and those runs caught a real caller-resolution bug in <code>8.0.0-rc.5</code>/<code>rc.7</code> fixed in <code>rc.8</code> (<a href="https://github.com/tokensave-dev/tokensave-core/pull/113"><code>tokensave-core#113</code></a>). All eight main comparisons were repeated inside the hardened sandbox on December 27; the earlier records remain unmodified in <a href={`${agentPilotBlob}/RESULTS.md#reach-outside-the-trial`}><code>RESULTS.md</code></a> and are excluded from headline figures.
+      </li>
+      <li>
+        <strong>Pre-sandbox 7.x workflow pilots (November 10 &amp; December 6, 2026):</strong> An 11-task &times; 5-repetition Claude Code <code>2.1.337</code> / Claude Sonnet 5.5 study on stable <code>7.19.1</code> (<a href={`${pinnedBlob}/historical/agent-bench/sonnet-2026-12-06.md`}><code>sonnet-2026-12-06.md</code></a>) showed that model wait accounted for ~75–82% of wall time while total tool wait was ~4–6%, following a smaller November 10 7-task &times; 3-repetition Haiku pilot on <code>7.17.0</code> where local database time was under 1% (<a href={`${pinnedBlob}/historical/agent-bench/AGENT-WORKFLOW-BENCHMARK.md`}><code>AGENT-WORKFLOW-BENCHMARK.md</code></a>). Because both predate the Bubblewrap/Landlock sandbox and used 3–5 repetitions per task, they are preserved in <a href={`${pinnedTree}/historical/agent-bench`}><code>historical/agent-bench/</code></a> rather than presented as confirmatory evidence.
+      </li>
+    </ul>
+
+    <h3 id="independent-review">Independent user benchmark and community telemetry limits</h3>
+    <p>
+      In an independent historical review, Tobias Reithmeier reported <strong>94% mean retrieval token savings</strong> across ten <code>tokensave bench</code> questions on his website repository (~53,900 full-file baseline tokens vs. ~3,000 with TokenSave), alongside more than 12 million tokens saved across his projects as reported by <code>tokensave monitor</code> (<a href="https://www.tobiasreithmeier.de/en/blog/tokensave-mcp-server-tutorial-review">read Tobias Reithmeier's review and benchmark</a>).
+    </p>
+    <p class="muted-note">
+      <strong>Telemetry and baseline disclosures:</strong> The 94% figure uses the full-file retrieval baseline of <code>tokensave bench</code>, not a paired coding-agent session. Both <code>tokensave monitor</code> and the worldwide token counter on the TokenSave home page report <strong>heuristic, opt-in community telemetry</strong>—not controlled A/B experiments, correctness checks, or measurements of the 8.0 architecture.
+    </p>
+  </section>
+
+  <section class="card" aria-labelledby="methodology">
+    <h2 id="methodology">Methodology, provenance, and how results are maintained</h2>
+    <ul>
+      <li>
+        <strong>Pre-registered paired design:</strong> Each main agent run fixes the task, pinned repository commit, repetition count, turn limit and budget before paid model calls start (<a href={`${agentPilotBlob}/CONTROLS.md`}><code>CONTROLS.md</code></a>, <a href={`${agentPilotBlob}/INFERENCE.md`}><code>INFERENCE.md</code></a>). Repetitions shuffle arm order, count all failed trials in cost, and never pool interrupted starts, calibrations or different models.
+      </li>
+      <li>
+        <strong>Statistical criteria:</strong> Cost, input-token and dual-pass latency ratios are geometric means of paired ratios with 95% t-intervals on log ratios. A run claims a cost saving only when the entire 95% interval lies below 1.00 without a significant pass-rate drop (exact paired McNemar test, reported alongside Fisher's exact test; p-values are two-sided and unadjusted for multiplicity).
+      </li>
+      <li>
+        <strong>Remaining measurement limits:</strong> Model costs are Claude Code client-side estimates rather than billed invoices; prompts, answers and generated patches are omitted from trial JSONL files to prevent leakage and protect privacy; wall-clock times reflect a single Linux workstation and can shift with background load; and agent sessions retain outbound network access to reach the model API (<a href={`${agentPilotBlob}/ISOLATION.md#what-is-left`}>residual sandbox surface</a>).
+      </li>
+      <li>
+        <strong>Structured provenance on this page:</strong> The December 27 agent data and historical retrieval data are stored in <code>src/data/benchmarks.json</code>, generated by <code>{provenance.syncCommand}</code> from <a href={pinnedTree}><code>tokensave-benchmarks@{provenance.shortCommit}</code></a> (<a href={`${pinnedBlob}/METHODOLOGY.md`}><code>METHODOLOGY.md</code></a>) after verifying zero known isolation leaks on the December 27 headline runs. The <a href="#agent-go">December 28 Go run</a> links to its own pinned report and trial CSV.
+      </li>
     </ul>
   </section>
 </SiteLayout>
 
 <style>
+  .lead {
+    max-width: 75ch;
+  }
+  .cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-block: 1rem 1.25rem;
+  }
+  .cta-row .button {
+    margin: 0;
+  }
+  .provenance-strip,
+  .disclosure-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--green);
+    border-radius: 0.5rem;
+    padding: 0.85rem 1.1rem;
+    margin-block: 1rem 1.5rem;
+  }
+  .disclosure-box {
+    background: var(--bg);
+  }
+
+  .page-toc {
+    display: block;
+    margin-block: 1rem 1.5rem;
+  }
+  .page-toc h2 {
+    font-size: 1.1rem;
+    margin: 0 0 0.5rem;
+  }
+  .page-toc ul {
+    margin: 0;
+    padding-left: 1.25rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: 0.35rem 1.5rem;
+  }
+  .page-toc li {
+    padding-block: 0.1rem;
+  }
+  .page-toc a {
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+  }
+
+  section.card {
+    margin-block: 1.5rem;
+  }
+  .section-meta,
+  .muted-note {
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+
   .result-highlights {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
     gap: 1rem;
-    margin-block: 1rem;
+    margin-block: 1rem 1.25rem;
   }
   .result-highlight {
-    border: 1px solid currentColor;
+    border: 1px solid var(--muted);
     border-radius: 0.5rem;
     padding: 1rem;
     min-width: 0;
+    background: var(--bg);
   }
-  .result-highlight p { margin-block: 0.35rem; }
-  .result-number { font-size: 2rem; font-weight: 700; line-height: 1.2; }
+  .result-highlight h4 {
+    margin: 0 0 0.35rem;
+    font-size: 0.95rem;
+  }
+  .result-highlight p {
+    margin-block: 0.35rem;
+  }
+  .result-number {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  /* Accessible cost-ratio forest plot (paired with full table below).
+     Contrast on --bg and --card meets >= 3:1 UI and >= 4.5:1 text in dark & light themes. */
+  :global(:root) {
+    --bench-warn: #e3b341;
+    --bench-regress: #ff7b72;
+  }
+  :global(:root[data-theme="light"]) {
+    --bench-warn: #8a5700;
+    --bench-regress: #cf222e;
+  }
+
+  .forest-chart {
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    padding: 0.85rem 1rem;
+    margin-block: 0.75rem 1.25rem;
+    background: var(--bg);
+  }
+  .forest-scale {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.82rem;
+    color: var(--muted);
+    padding-bottom: 0.5rem;
+    margin-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .forest-ticks {
+    display: inline-flex;
+    gap: 1.25rem;
+  }
+  .forest-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding-block: 0.45rem;
+    border-top: 1px solid var(--border);
+  }
+  .forest-scale + .forest-row,
+  .forest-row:first-child {
+    border-top: 0;
+  }
+  .forest-label {
+    min-width: 0;
+    font-size: 0.88rem;
+  }
+  .forest-sub {
+    display: block;
+    color: var(--muted);
+    font-size: 0.82rem;
+    overflow-wrap: anywhere;
+  }
+  .forest-track {
+    position: relative;
+    height: 1.25rem;
+    background: var(--card);
+    border: 1px solid var(--muted);
+    border-radius: 0.25rem;
+    min-width: 0;
+  }
+  .forest-ref {
+    position: absolute;
+    top: -2px;
+    bottom: -2px;
+    width: 0;
+    border-left: 2px dashed var(--text);
+  }
+  .forest-ci {
+    position: absolute;
+    top: 50%;
+    height: 0.4rem;
+    transform: translateY(-50%);
+    border-radius: 0.2rem;
+    background: var(--muted);
+  }
+  .forest-point {
+    position: absolute;
+    top: 50%;
+    width: 0.7rem;
+    height: 0.7rem;
+    transform: translate(-50%, -50%) rotate(45deg);
+    background: var(--bg);
+    border: 2px solid var(--text);
+  }
+  .outcome-benefit .forest-ci,
+  .outcome-benefit-tradeoff .forest-ci,
+  .outcome-benefit-fragile .forest-ci {
+    background: var(--green);
+  }
+  .outcome-benefit .forest-point,
+  .outcome-benefit-tradeoff .forest-point,
+  .outcome-benefit-fragile .forest-point {
+    border-color: var(--green);
+    background: var(--green);
+  }
+  .outcome-warning .forest-ci {
+    background: var(--bench-warn);
+  }
+  .outcome-warning .forest-point {
+    border-color: var(--bench-warn);
+    background: var(--bench-warn);
+  }
+  .outcome-regression .forest-ci {
+    background: var(--bench-regress);
+  }
+  .outcome-regression .forest-point {
+    border-color: var(--bench-regress);
+    background: var(--bench-regress);
+  }
+
+  @media (max-width: 48rem) {
+    .forest-row {
+      grid-template-columns: 1fr;
+    }
+  }
 
   .benchmark-table-scroll {
     max-width: 100%;
     min-width: 0;
     overflow-x: auto;
+    margin-block: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    background: var(--bg);
   }
-  .agent-table { border-collapse: collapse; }
-  .agent-table caption { text-align: left; }
-  .agent-table th, .agent-table td {
-    padding: 0.25rem 0.75rem 0.25rem 0;
+  .agent-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+  .agent-table caption {
+    text-align: left;
+    color: var(--muted);
+    padding-bottom: 0.5rem;
+    font-size: 0.85rem;
+  }
+  .agent-table th,
+  .agent-table td {
+    padding: 0.45rem 0.85rem 0.45rem 0;
     text-align: left;
     vertical-align: top;
     white-space: nowrap;
   }
-  .agent-table th[scope="rowgroup"] { min-width: 11rem; white-space: normal; }
-  .agent-table tbody { border-top: 1px solid currentColor; }
-  .benchmark-table-scroll:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 2px;
+  .agent-table th[scope="rowgroup"],
+  .agent-table th[scope="row"] {
+    white-space: normal;
+  }
+  .agent-table th[scope="rowgroup"] {
+    min-width: 15rem;
+    max-width: 22rem;
+  }
+  .cell-note {
+    display: block;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 400;
+    margin-top: 0.25rem;
+    line-height: 1.4;
+  }
+  .agent-table tbody tr:first-child th[scope="row"],
+  .agent-table tbody tr:nth-child(2) th[scope="row"] {
+    white-space: nowrap;
+  }
+  .agent-table td.ratio-cell {
+    min-width: 15rem;
+  }
+  .agent-table tbody {
+    border-top: 1px solid var(--border);
+  }
+  .agent-table tbody tr + tr th,
+  .agent-table tbody tr + tr td {
+    border-top: 1px dashed var(--border);
+  }
+  .cell-sub {
+    display: block;
+    color: var(--muted);
+    font-size: 0.8rem;
+    margin-top: 0.15rem;
+  }
+
+  .verdict-badge {
+    display: inline-block;
+    padding: 0.1rem 0.45rem;
+    border-radius: 0.25rem;
+    border: 1px solid var(--muted);
+    font-weight: 700;
+    font-size: 0.8rem;
+    color: var(--text);
+    background: var(--card);
+    margin-bottom: 0.2rem;
+  }
+  .verdict-benefit,
+  .verdict-benefit-tradeoff,
+  .verdict-benefit-fragile {
+    border-color: var(--green);
+  }
+  .verdict-warning {
+    border-color: var(--bench-warn);
+  }
+  .verdict-regression {
+    border-color: var(--bench-regress);
+  }
+
+  .downloads-line {
+    margin-top: 1.25rem;
+  }
+  .usecase-grid h3 {
+    font-size: 1.1rem;
+  }
+  .usecase-grid ul {
+    margin: 0;
+    padding-left: 1.2rem;
+  }
+  .usecase-grid li + li {
+    margin-top: 0.5rem;
+  }
+
+  .quickstart-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: 1rem;
+    margin-block: 1rem;
+  }
+  .quickstart-grid > div {
+    min-width: 0;
+  }
+  .quickstart-grid h3 {
+    font-size: 1rem;
+    margin-bottom: 0.4rem;
+  }
+  .quickstart-grid pre {
+    margin: 0;
+  }
+
+  .bench-details {
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    padding: 0.65rem 1rem;
+    margin-block: 0.75rem;
+    background: var(--bg);
+  }
+  .bench-details summary {
+    cursor: pointer;
+    font-weight: 700;
+    color: var(--green);
+    padding-block: 0.15rem;
+  }
+  .bench-details summary:hover {
+    color: var(--green-hover);
+  }
+
+  @media (forced-colors: active) {
+    .forest-track {
+      border-color: CanvasText;
+    }
+    .forest-ref {
+      border-left-color: CanvasText;
+    }
+    .forest-ci,
+    .forest-point {
+      background: Highlight;
+      border-color: Highlight;
+    }
+    .verdict-badge {
+      border-color: CanvasText;
+    }
   }
 </style>

@@ -118,6 +118,26 @@ test("bleeding-edge installation disclosure supports keyboard navigation", async
   await expect(summary).toBeFocused();
 });
 
+test("benchmarks reproducibility disclosures support keyboard navigation without overflow", async ({ page }) => {
+  await page.goto("/benchmarks/");
+  const details = page.locator("details").filter({ hasText: "Step-by-step paired A/B commands for Codex CLI" });
+  const summary = details.locator("summary");
+  await expect(details).not.toHaveAttribute("open", "");
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  await expect(details).toHaveAttribute("open", "");
+  await expect(summary).toBeFocused();
+  await page.keyboard.press("Tab");
+  const firstCode = details.getByRole("region", { name: "Prepare the two checkouts" });
+  await expect(firstCode).toBeFocused();
+  await expect(firstCode).toHaveAttribute("tabindex", "0");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await page.keyboard.press("Shift+Tab");
+  await expect(summary).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(details).not.toHaveAttribute("open", "");
+});
+
 test("main navigation marks the current page and section", async ({ page }) => {
   await page.goto("/benchmarks/");
   await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Benchmarks" })).toHaveAttribute("aria-current", "page");
