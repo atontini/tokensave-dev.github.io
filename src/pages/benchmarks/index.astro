@@ -218,11 +218,11 @@ const unused = additionalSandboxChecks.unusedOverhead;
         <caption>20 trials per setup in the first run and 30 in the second. Cost, input tokens and time are means per trial.</caption>
         <thead><tr><th scope="col">Run</th><th scope="col">TokenSave</th><th scope="col">Correct</th><th scope="col">Callers found</th><th scope="col">Cost</th><th scope="col">Input tokens</th><th scope="col">Time</th></tr></thead>
         <tbody>
-          <tr><th scope="rowgroup" rowspan="2">First</th><th scope="row">Without</th><td>13 of 20</td><td>193 of 200</td><td>$0.158</td><td>625,659</td><td>69 s</td></tr>
+          <tr><th scope="rowgroup" rowspan="2" class="run-cell">First</th><th scope="row">Without</th><td>13 of 20</td><td>193 of 200</td><td>$0.158</td><td>625,659</td><td>69 s</td></tr>
           <tr><th scope="row">With</th><td>6 of 20</td><td>60 of 200</td><td>$0.047</td><td>139,307</td><td>27 s</td></tr>
         </tbody>
         <tbody>
-          <tr><th scope="rowgroup" rowspan="2">Second</th><th scope="row">Without</th><td>16 of 30</td><td>249 of 300</td><td>$0.133</td><td>444,564</td><td>57 s</td></tr>
+          <tr><th scope="rowgroup" rowspan="2" class="run-cell">Second</th><th scope="row">Without</th><td>16 of 30</td><td>249 of 300</td><td>$0.133</td><td>444,564</td><td>57 s</td></tr>
           <tr><th scope="row">With</th><td>14 of 30</td><td>140 of 300</td><td>$0.057</td><td>188,845</td><td>29 s</td></tr>
         </tbody>
       </table>
@@ -230,9 +230,9 @@ const unused = additionalSandboxChecks.unusedOverhead;
     <ul>
       <li><strong>Cost:</strong> 72% lower with TokenSave in the first run (cost ratio 0.28, 95% interval 0.23 to 0.35) and 59% lower in the second (0.41, 0.32 to 0.52). Each trial with TokenSave is paired with one without. The ratio is the geometric mean over the pairs, so it differs slightly from the means in the table. Part of the saving comes from stopping early at the wrong function.</li>
       <li><strong>Correct answers:</strong> in the first run, only the agent without TokenSave was right in 8 pairs, and only the agent with it in 1 (exact McNemar test, p = 0.04). In the second run it was 6 pairs against 4 (p = 0.75).</li>
-      <li><strong>Wrong answers are worse with TokenSave:</strong> all 30 of them, in both runs, named none of the ten functions. Of the 21 wrong answers without TokenSave, 17 missed only one or two and 4 found none.</li>
+      <li><strong>Wrong answers are worse with TokenSave:</strong> all 30 with release candidate 9, in both runs, named none of the ten functions. Of the 21 wrong answers without TokenSave, 17 missed only one or two and 4 found none.</li>
       <li><strong>Cause:</strong> in all 30 wrong trials with TokenSave, the agent asked for the callers of a similar function. In searches repeated after the first run, TokenSave often listed that function first.</li>
-      <li><strong>Attempted fix:</strong> the search was changed after the first run (<a href="https://github.com/tokensave-dev/tokensave-core/issues/172">tokensave-core #172</a>). A test build with that change ran as a third setup in the second run and was also right in 14 of 30 trials, so no improvement is shown. A further idea is described in <a href="https://github.com/tokensave-dev/tokensave-mcp/issues/114">tokensave-mcp #114</a>.</li>
+      <li><strong>Attempted fix:</strong> the search was changed after the first run (<a href="https://github.com/tokensave-dev/tokensave-core/issues/172">tokensave-core #172</a>). A test build with <a href="https://github.com/tokensave-dev/tokensave-core/pull/174">that change</a>, which is not in a release yet, ran as a third setup in the second run and was also right in 14 of 30 trials, so no improvement is shown. A further idea is described in <a href="https://github.com/tokensave-dev/tokensave-mcp/issues/114">tokensave-mcp #114</a>.</li>
       <li><strong>Limits:</strong> this is one question, one repository and one model. The difficulty is the similar function, so the result says little about Go in general. A check before the first run had already shown that TokenSave's search does not find the right function easily from the description. Costs are Claude Code's estimates. Times leave out the index, which took 9 seconds on average, and other programs on the test computer can affect them.</li>
     </ul>
     <p>Raw numbers: <a href="/data/agent-trials-2026-12-28-go.csv" download>first run, 40 trials (CSV)</a> and <a href="/data/agent-trials-2026-12-28-go-second-run.csv" download>second run, 90 trials with the test build (CSV)</a>. Full reports with records and exact commands: <a href={`${benchRepo}/tree/0c706f77d8f7321a80e13d9bf277baf0b270111e/benchmarks/agent-pilot/results/2026-12-28-gh-clone-address-callers-rc9`}>first run</a> and <a href={`${benchRepo}/tree/4ce24b201b0980b8e99030976a03e334f71f48b0/benchmarks/agent-pilot/results/2026-12-28-gh-clone-address-callers-core-15a4b6d`}>second run</a>.</p>
@@ -903,6 +903,7 @@ copilot -C ~/bench/with --model "$MODEL" --allow-all-tools --deny-tool=write \
   .agent-table th[scope="row"] {
     white-space: normal;
   }
+  .agent-table th.run-cell[scope="rowgroup"] { min-width: 0; }
   .agent-table th[scope="rowgroup"] {
     min-width: 15rem;
     max-width: 22rem;
