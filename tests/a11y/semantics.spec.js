@@ -121,4 +121,23 @@ test.describe("tables and code", { tag: "@desktop-only" }, () => {
     await page.goto("/");
     await expect(page.getByRole("region", { name: "Installation commands" })).toContainText("cargo install tokensave");
   });
+
+  test("benchmarks page exposes named table regions, on-page navigation and decorative forest plots", async ({ page }) => {
+    await stubNetwork(page);
+    await page.goto("/benchmarks/");
+    await expect(page.getByRole("navigation", { name: "On this page" })).toHaveCount(1);
+    for (const regionName of [
+      "Claude Haiku 4.5 agent benchmark results per task",
+      "Claude Sonnet 5.6 agent benchmark results per task",
+      "End-to-end benchmark coverage by coding agent",
+      "Historical TokenSave 7.19.1 retrieval microbenchmark results",
+    ]) {
+      const region = page.getByRole("region", { name: regionName });
+      await expect(region).toHaveAttribute("tabindex", "0");
+      expect(await region.getByRole("columnheader").count()).toBeGreaterThan(2);
+    }
+    for (const chart of await page.locator(".forest-chart").all()) {
+      await expect(chart).toHaveAttribute("aria-hidden", "true");
+    }
+  });
 });

@@ -16,6 +16,14 @@ for (const file of files) {
   const rel = file.slice(root.length + 1).replace(/(?:index)?\.astro$/, "").replace(/\.mdx?$/, "");
   if (rel && !rel.startsWith("..")) { paths.add(`/${rel}`); paths.add(`/${rel.replace(/index$/, "").replace(/\/$/, "")}/`); }
 }
+const blogDir = resolve("src/content/blog");
+if (existsSync(blogDir)) {
+  for (const name of readdirSync(blogDir)) {
+    if (!name.endsWith(".md")) continue;
+    const frontMatter = readFileSync(join(blogDir, name), "utf8").match(/^---\n([\s\S]*?)\n---\n/)?.[1] ?? "";
+    if (!/^draft:\s*true\s*$/m.test(frontMatter)) paths.add(`/blog/${name.slice(0, -3)}/`);
+  }
+}
 const missing = [];
 for (const file of files) {
   const text = readFileSync(file, "utf8");
