@@ -56,9 +56,22 @@ const unused = additionalSandboxChecks.unusedOverhead;
     <strong>Release-candidate vs. stable status:</strong> The December 27 end-to-end benchmark suite was recorded on <strong><time datetime={provenance.agentBenchmarkDate}>December 27, 2026</time></strong> with <strong>Claude Code {haikuMix.agentVersion}</strong> and pre-release builds <strong>TokenSave 8.0.0-rc.8 and 8.0.0-rc.9</strong> (<a href={`${pinnedBlob}/benchmarks/agent-pilot/RESULTS.md`}>source commit <code>{provenance.shortCommit}</code></a>). The latest stable CLI release (<a href={provenance.latestStableRelease.releaseUrl}>v{provenance.latestStableRelease.version}</a>, <time datetime={provenance.latestStableRelease.date}>December 5, 2026</time>) has <strong>no sandbox-validated end-to-end agent runs</strong>; its published measurements are in <a href="#historical-results">Historical &amp; retrieval microbenchmarks</a>. A follow-up <a href="#agent-go">Go caller search</a> ran twice on <time datetime="2026-12-28">December 28, 2026</time> with the same Claude Code version and TokenSave 8.0.0-rc.9. A <a href="#agent-refactoring">refactoring task</a> ran once on the same day with the same versions. End-to-end benchmarks for Codex CLI, OpenCode, Copilot and other agents are <a href="#agent-coverage">not yet available</a>.
   </p>
 
+  <section class="card" aria-labelledby="at-a-glance">
+    <h2 id="at-a-glance">At a glance</h2>
+    <ul>
+      <li><strong>Where TokenSave lowered the cost:</strong> finding every caller of a function, by 37% to 72% in all tested tasks. With Haiku 4.5, two bug fixes whose report did not name the affected files also cost 25% and 38% less, but the 25% is uncertain. The other one was <a href={`${benchRepo}/tree/4bb997bd0a539374c77517c25383e337075b5997/benchmarks/agent-pilot/results/2026-12-28-worktree-config-sonnet-rc9`}>repeated with Sonnet 5.6</a> and showed no cost difference (ratio 0.93, 95% interval 0.82 to 1.06).</li>
+      <li><strong>Where no cost difference is shown:</strong> listing everything that a change affects, <a href="#agent-refactoring">one refactoring</a>, and, with Haiku 4.5, small changes in code that is easy to find.</li>
+      <li><strong>Where it can go wrong:</strong> if two functions are similar, the agent may follow the wrong one. In the <a href="#agent-go">Go test</a>, 6 of 20 answers were correct with TokenSave and 13 of 20 without. A larger second run gave 14 and 16 of 30, which does not confirm the difference. In one task about the effects of a change, 10 of 20 answers were correct with TokenSave and 17 of 20 without, which is a warning and not a confirmed difference. One small feature cost 14% more with Sonnet 5.6.</li>
+      <li><strong>Correct answers:</strong> over the <a href="#haiku-mix">eight tasks with Haiku 4.5</a>, no difference is shown. In one <a href="#overhead-and-releases">caller search in TokenSave Core</a>, 20 of 20 answers were correct with TokenSave and 7 of 20 without. A repeat with the next release candidate gave 18 and 14 of 20, which is not a clear difference.</li>
+      <li><strong>Time:</strong> with the index build included, the eight tasks with Haiku 4.5 took 528 instead of 570 seconds in total. Caller searches were faster, while one bug fix took 20% longer and the small feature with Sonnet 5.6 took 24% longer.</li>
+    </ul>
+    <p>All of this was measured with Claude Code and release candidates of TokenSave 8.0.0. The details and limits follow below. For your own work, see <a href="#when-it-helps">where TokenSave helps and where native tools are enough</a>.</p>
+  </section>
+
   <nav class="page-toc card" aria-label="On this page">
     <h2>On this page</h2>
     <ul>
+      <li><a href="#at-a-glance">At a glance</a></li>
       <li><a href="#agent-results">End-to-end coding-agent benchmarks (Claude Code, 8.0.0-rc)</a></li>
       <li><a href="#when-it-helps">Where TokenSave helps — and where native tools are enough</a></li>
       <li><a href="#agent-coverage">Agent coverage: Claude Code, Codex, and other agents</a></li>
@@ -210,9 +223,6 @@ const unused = additionalSandboxChecks.unusedOverhead;
 
     <h3 id="agent-go">Later test in Go: cheaper in two runs, correct answers unclear</h3>
     <p class="section-meta">Tested <time datetime="2026-12-28">December 28, 2026</time> · GitHub CLI 2.108.0, Claude Code 2.1.354 with Haiku 4.5, release candidate 9 of TokenSave 8.0.0 with its rules. The agent had to find a function from a description and then name the ten functions that call it. As planned before the first run, this test is reported separately from the eight tasks.</p>
-    <p>
-      <strong>TokenSave lowered the cost clearly in both runs.</strong> In the first run it also gave fewer correct answers. The second run has more trials and shows no clear difference in correct answers, but it does not prove that both setups are equally good. The two runs are not added together.
-    </p>
     <div class="benchmark-table-scroll" tabindex="0" role="region" aria-label="Agent benchmark results for the Go task">
       <table class="agent-table">
         <caption>20 trials per setup in the first run and 30 in the second. Cost, input tokens and time are means per trial.</caption>
@@ -227,14 +237,20 @@ const unused = additionalSandboxChecks.unusedOverhead;
         </tbody>
       </table>
     </div>
-    <ul>
-      <li><strong>Cost:</strong> 72% lower with TokenSave in the first run (cost ratio 0.28, 95% interval 0.23 to 0.35) and 59% lower in the second (0.41, 0.32 to 0.52). Each trial with TokenSave is paired with one without. The ratio is the geometric mean over the pairs, so it differs slightly from the means in the table. Part of the saving comes from stopping early at the wrong function.</li>
-      <li><strong>Correct answers:</strong> in the first run, only the agent without TokenSave was right in 8 pairs, and only the agent with it in 1 (exact McNemar test, p = 0.04). In the second run it was 6 pairs against 4 (p = 0.75).</li>
-      <li><strong>Wrong answers are worse with TokenSave:</strong> all 30 with release candidate 9, in both runs, named none of the ten functions. Of the 21 wrong answers without TokenSave, 17 missed only one or two and 4 found none.</li>
-      <li><strong>Cause:</strong> in all 30 wrong trials with TokenSave, the agent asked for the callers of a similar function. In searches repeated after the first run, TokenSave often listed that function first.</li>
-      <li><strong>Attempted fix:</strong> the search was changed after the first run (<a href="https://github.com/tokensave-dev/tokensave-core/issues/172">tokensave-core #172</a>). A test build with <a href="https://github.com/tokensave-dev/tokensave-core/pull/174">that change</a>, which is not in a release yet, ran as a third setup in the second run and was also right in 14 of 30 trials, so no improvement is shown. A further idea is described in <a href="https://github.com/tokensave-dev/tokensave-mcp/issues/114">tokensave-mcp #114</a>.</li>
-      <li><strong>Limits:</strong> this is one question, one repository and one model. The difficulty is the similar function, so the result says little about Go in general. A check before the first run had already shown that TokenSave's search does not find the right function easily from the description. Costs are Claude Code's estimates. Times leave out the index, which took 9 seconds on average, and other programs on the test computer can affect them.</li>
-    </ul>
+    <p>
+      <strong>The cost was 72% and 59% lower with TokenSave.</strong> In the first run it also gave fewer correct answers. The larger second run shows no clear difference, but it does not prove that both setups are equally good. The runs are not added together. All 30 wrong answers with release candidate 9 named none of the ten functions, because the agent had followed a similar one. Part of the saving comes from stopping early at that wrong function.
+    </p>
+    <details class="bench-details">
+      <summary>Statistics, cause, attempted fix and limits of the Go test</summary>
+      <ul>
+        <li><strong>Cost:</strong> 72% lower with TokenSave in the first run (cost ratio 0.28, 95% interval 0.23 to 0.35) and 59% lower in the second (0.41, 0.32 to 0.52). Each trial with TokenSave is paired with one without. The ratio is the geometric mean over the pairs, so it differs slightly from the means in the table. Part of the saving comes from stopping early at the wrong function.</li>
+        <li><strong>Correct answers:</strong> in the first run, only the agent without TokenSave was right in 8 pairs, and only the agent with it in 1 (exact McNemar test, p = 0.04). In the second run it was 6 pairs against 4 (p = 0.75).</li>
+        <li><strong>Wrong answers are worse with TokenSave:</strong> all 30 with release candidate 9, in both runs, named none of the ten functions. Of the 21 wrong answers without TokenSave, 17 missed only one or two and 4 found none.</li>
+        <li><strong>Cause:</strong> in all 30 wrong trials with TokenSave, the agent asked for the callers of a similar function. In searches repeated after the first run, TokenSave often listed that function first.</li>
+        <li><strong>Attempted fix:</strong> the search was changed after the first run (<a href="https://github.com/tokensave-dev/tokensave-core/issues/172">tokensave-core #172</a>). A test build with <a href="https://github.com/tokensave-dev/tokensave-core/pull/174">that change</a>, which is not in a release yet, ran as a third setup in the second run and was also right in 14 of 30 trials, so no improvement is shown. A further idea is described in <a href="https://github.com/tokensave-dev/tokensave-mcp/issues/114">tokensave-mcp #114</a>.</li>
+        <li><strong>Limits:</strong> this is one question, one repository and one model. The difficulty is the similar function, so the result says little about Go in general. A check before the first run had already shown that TokenSave's search does not find the right function easily from the description. Costs are Claude Code's estimates. Times leave out the index, which took 9 seconds on average, and other programs on the test computer can affect them.</li>
+      </ul>
+    </details>
     <p>Raw numbers: <a href="/data/agent-trials-2026-12-28-go.csv" download>first run, 40 trials (CSV)</a> and <a href="/data/agent-trials-2026-12-28-go-second-run.csv" download>second run, 90 trials with the test build (CSV)</a>. Full reports with records and exact commands: <a href={`${benchRepo}/tree/0c706f77d8f7321a80e13d9bf277baf0b270111e/benchmarks/agent-pilot/results/2026-12-28-gh-clone-address-callers-rc9`}>first run</a> and <a href={`${benchRepo}/tree/4ce24b201b0980b8e99030976a03e334f71f48b0/benchmarks/agent-pilot/results/2026-12-28-gh-clone-address-callers-core-15a4b6d`}>second run</a>.</p>
 
     <h3 id="agent-refactoring">Refactoring in Rust: no cost difference shown</h3>
@@ -249,18 +265,27 @@ const unused = additionalSandboxChecks.unusedOverhead;
         </tbody>
       </table>
     </div>
-    <ul>
-      <li><strong>Cost:</strong> no difference is shown (cost ratio 1.01, 95% interval 0.90 to 1.12). The ratio is the geometric mean over the 20 pairs.</li>
-      <li><strong>Correct solutions:</strong> in 6 pairs only the agent without TokenSave was right, and in 3 only the agent with it (exact McNemar test, p = 0.51). This is not a clear difference, but 20 pairs cannot rule out a real disadvantage of TokenSave. In each setup, 3 solutions did not compile. With TokenSave, 3 more compiled but failed the hidden tests. That is too few to say that TokenSave caused these mistakes.</li>
-      <li><strong>How it was used:</strong> the agents called TokenSave 77 times in 20 trials, always before their first edit. Over the whole trial, they still read and searched with Claude Code's own tools almost as much as without it (561 calls instead of 601). None of them asked for callers, so this test does not show whether the call graph would help with a refactoring.</li>
-      <li><strong>Limits:</strong> this is one refactoring, one repository and one model. Tests that the agent could not see decided whether a solution was correct. Costs are Claude Code's estimates. Times leave out the index, which took 4 seconds on average, and other programs on the test computer can affect them.</li>
-      <li><strong>Stopped first attempt:</strong> the account's usage limit ended a first run after 8 of 40 trials. As planned, it was repeated once in full. The stopped run is published but not counted here.</li>
-    </ul>
+    <p>
+      <strong>TokenSave made no clear difference here, neither in cost nor in correct solutions.</strong> A real disadvantage cannot be ruled out with 20 pairs. The agents used TokenSave only to find the code at the start and never asked for callers.
+    </p>
+    <details class="bench-details">
+      <summary>Statistics, use of TokenSave and limits of the refactoring test</summary>
+      <ul>
+        <li><strong>Cost:</strong> no difference is shown (cost ratio 1.01, 95% interval 0.90 to 1.12). The ratio is the geometric mean over the 20 pairs.</li>
+        <li><strong>Correct solutions:</strong> in 6 pairs only the agent without TokenSave was right, and in 3 only the agent with it (exact McNemar test, p = 0.51). This is not a clear difference, but 20 pairs cannot rule out a real disadvantage of TokenSave. In each setup, 3 solutions did not compile. With TokenSave, 3 more compiled but failed the hidden tests. That is too few to say that TokenSave caused these mistakes.</li>
+        <li><strong>How it was used:</strong> the agents called TokenSave 77 times in 20 trials, always before their first edit. Over the whole trial, they still read and searched with Claude Code's own tools almost as much as without it (561 calls instead of 601). None of them asked for callers, so this test does not show whether the call graph would help with a refactoring.</li>
+        <li><strong>Limits:</strong> this is one refactoring, one repository and one model. Tests that the agent could not see decided whether a solution was correct. Costs are Claude Code's estimates. Times leave out the index, which took 4 seconds on average, and other programs on the test computer can affect them.</li>
+        <li><strong>Stopped first attempt:</strong> the account's usage limit ended a first run after 8 of 40 trials. As planned, it was repeated once in full. The stopped run is published but not counted here.</li>
+      </ul>
+    </details>
     <p><a href="/data/agent-trials-2026-12-28-refactoring.csv" download>Download the raw numbers of these 40 trials (CSV)</a>, or read the <a href={`${benchRepo}/tree/51e3a559aa49f40755b5fdf70a8dcc8c2e4ef9d0/benchmarks/agent-pilot/results/2026-12-28-helix-terminal-config-rc9`}>full report with records and exact commands</a>.</p>
 
     <h3 id="sonnet-results">{sonnetSandbox.modelLabel}: two tasks, kept separate (8.0.0-rc.8, pre-release)</h3>
     <p class="section-meta">
       Tested <time datetime={sonnetSandbox.date}>December 27, 2026</time> · {sonnetSandbox.agent} {sonnetSandbox.agentVersion} · <code>{sonnetSandbox.modelId}</code> · 20 paired repetitions per task (80 trials) · Never pooled with Haiku 4.5
+    </p>
+    <p>
+      A third task, the bug fix <code>worktree-config</code>, ran on December 28 with 8.0.0-rc.9 and is not part of the chart and table below. It showed no cost difference: ratio 0.93 (95% interval 0.82 to 1.06), 20 of 20 correct with TokenSave and 19 of 20 without (<a href={`${benchRepo}/tree/4bb997bd0a539374c77517c25383e337075b5997/benchmarks/agent-pilot/results/2026-12-28-worktree-config-sonnet-rc9`}>full report</a>).
     </p>
     <p>
       Stronger models take fewer exploratory steps on their own, which shrinks the room for graph savings and makes fixed MCP context overhead easier to see. On <strong>Helix caller discovery</strong>, {sonnetSandbox.modelLabel} passed all 20 trials on both sides and cut estimated cost by <strong>37%</strong> (total input tokens stayed flat at ratio {fmtRatio(sonnetSandbox.tasks[0].stats.inputTokenRatio)}, while expensive prompt-cache writes fell by 40% and output tokens by 33%; once the 3.4 s cold index build is added, total wall time showed no clear difference at {fmtRatio(sonnetSandbox.tasks[0].stats.totalTimeWithIndexRatio)}). On the <strong>Helix short-hex feature</strong>, {sonnetSandbox.modelLabel} also passed all 20 trials on both sides, but used TokenSave <em>in addition to</em> native file reads—increasing input tokens by <strong>70%</strong>, estimated cost by <strong>14%</strong> ({fmtRatio(sonnetSandbox.tasks[1].stats.costRatio)}, fragile to dropping 1 of 8 pairs), and total time with cold indexing by <strong>24%</strong> ({fmtRatio(sonnetSandbox.tasks[1].stats.totalTimeWithIndexRatio)}).
@@ -386,7 +411,7 @@ const unused = additionalSandboxChecks.unusedOverhead;
         <h3>Supported by agent evidence</h3>
         <ul>
           <li><strong>Caller discovery across crates and modules:</strong> Finding a symbol from behavior and listing every non-test caller cut estimated cost by <strong>37% to 72%</strong> across Haiku 4.5 and Sonnet 5.6, replacing 6–29 native search/read calls with 3–12 TokenSave calls.</li>
-          <li><strong>Symptom-only bug investigation:</strong> When a bug report did not name the affected files (<code>worktree-config</code>), graph navigation halved prompt-cache writes and cut cost by <strong>38%</strong> (20/20 passes), with a smaller, fragile <strong>25%</strong> reduction on <code>undecided-calls</code>.</li>
+          <li><strong>Symptom-only bug investigation:</strong> When a bug report did not name the affected files (<code>worktree-config</code>), graph navigation halved prompt-cache writes and cut cost by <strong>38%</strong> (20/20 passes), with a smaller, fragile <strong>25%</strong> reduction on <code>undecided-calls</code>. With Sonnet 5.6, a later run of <code>worktree-config</code> showed no cost difference (0.93, 95% interval 0.82 to 1.06).</li>
         </ul>
       </article>
       <article class="card">
